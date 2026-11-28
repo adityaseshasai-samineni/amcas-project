@@ -25,3 +25,7 @@ subprocess.CalledProcessError: Command '['/home/adityaseshasai.s/amcas-pro/traci
 {"environment_sha256": "d485ccd14d035596bb0130c00c2961d983e9122eafc3b3212aafc75dd894b704", "peak_rss_kib": 19421300, "driver": "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/llama-gpu-batch-v4", "driver_sha256": "f6efb7190fc960175e271bcc30ed285e7eda41903d3bf070606708a32e81afc6", "passed": false, "exit_code": 1, "stop_reason": null, "seconds": 130.01251578330994, "scratch": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture", "gpu_devices": 2, "scope": "selected graph windows; native output and official trace are separate executions"}
 {"rung":"48:23,25","rc":1,"oom_lines":0,"time":"2026-11-29T02:25:03+05:30","native_buffers":"load_tensors: offloaded 48/49 layers to GPU;load_tensors: CPU_Mapped model buffer size = 551.82 MiB;load_tensors: CUDA0 model buffer size = 8255.60 MiB;load_tensors: CUDA1 model buffer size = 8883.93 MiB;llama_kv_cache: CPU KV buffer size = 258.00 MiB;llama_kv_cache: CUDA0 KV buffer size = 5934.00 MiB;llama_kv_cache: CUDA1 KV buffer size = 6192.00 MiB;sched_reserve: CUDA0 compute buffer size = 274.06 MiB;sched_reserve: CUDA1 compute buffer size = 75.19 MiB;"}
 rung failed without out-of-memory; stopping (see /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_B4P32768/*.stderr)
+wrote analysis/tables.md and 3 figures; validation failures: none
+wrote analysis/fullscale/headline.md
+wrote analysis/fullscale/tables.md
+publish: pushed 4e7fee3
