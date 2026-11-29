@@ -2131,3 +2131,9 @@ Also: 140851/140852 (q30_n4 grids) moved to node01 (node03 memory fully reserved
   - Prompt KV was restored from the native run's state files; native and capture tokens are still compared by run_case.
 - 143562: recompress_traces.sh on q30_B4P32768, because q30_B4P8192's trace was 40.7 GB and this case's attention reads 4× more KV.
 - node04 /scratch: 167 GB free (91%). q30_pf32 (≈120 GB) stays until its node03 replay has passed.
+
+## 2026-11-29 10:10 — q30_B4P8192 replay done; node04 cleanup of q30_pf32 queued (user-approved)
+
+- 142711 sim-q30_B4P8192 COMPLETED (22h58m). Reconcile: reads −0.004%, writes −8.1% vs Nsight 142713 (1301 kernels both). Upload 143650 COMPLETED (pushed 64c41a1). Policy grids 143648/143649 running on node03.
+- q30_B4P32768 (143536, rung 44:21,23) at 10:00: 434 kernel traces, 11 GB (recompress 143562 running); node04 /scratch 157 GB free.
+- User approved deleting node04:/scratch/.../q30_pf32/capture once its replay passes. Job 143659 (`cleanup_node04_after_replay.sh q30_pf32`, node03, afterok:143535) checks simulation.status.json passed, waits for the upload job to finish COMPLETED with trace_assets.json written, then requires every node04 file to be on node03 with the same name and size (`.tracez` counts as covered if its `.trace.xz` is there). Only then does it `rm -rf` on node04, and it appends to node04_scratch_cleanup_20261123.txt. Pre-check: node04 3363 files, node03 3376 (the extra 13 are sim kernellists).
