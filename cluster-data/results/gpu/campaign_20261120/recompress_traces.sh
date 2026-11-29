@@ -10,13 +10,15 @@
 # largest first. It is replaced (atomic rename on the same filesystem, temp dir outside the
 # capture dir) only if the md5 of its decompressed content is unchanged. Repeats passes while
 # the capture is running. Log: $R/runs/$CASE/recompress_$SLURM_JOB_ID.tsv
-# Usage: sbatch recompress_traces.sh CASE
+# Usage: sbatch recompress_traces.sh CASE CAPTURE_JOBID
+#  Runs only while CAPTURE_JOBID is RUNNING in Slurm (checked before every file). The earlier
+#  status-file-mtime test let a follow-on job started after the capture ended keep replacing files.
 set -Eeuo pipefail
-C=$1; R=$HOME/amcas-pro/results/gpu/campaign_20261120; D=/scratch/$USER/amcas-campaign20/$C/capture/traces
+C=$1; CJ=${2:?capture job id}; R=$HOME/amcas-pro/results/gpu/campaign_20261120; D=/scratch/$USER/amcas-campaign20/$C/capture/traces
 T=/scratch/$USER/recompress_tmp_$SLURM_JOB_ID; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 LOG=$R/runs/$C/recompress_$SLURM_JOB_ID.tsv; touch "$LOG"
 S0=$(date +%s)
-running() { [ ! -f "$R/runs/$C/capture.status.json" ] || [ "$(stat -c %Y "$R/runs/$C/capture.status.json")" -lt "$S0" ]; }
+running() { [ "$(squeue -h -j "$CJ" -o %T 2>/dev/null)" = RUNNING ]; }
 while :; do
  n=0
  while read -r sz f; do
