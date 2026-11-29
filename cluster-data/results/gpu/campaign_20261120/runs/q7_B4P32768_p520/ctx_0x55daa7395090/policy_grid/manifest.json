@@ -1,0 +1,36 @@
+{
+  "total_bursts": 4000000,
+  "window": [
+    0,
+    4000000
+  ],
+  "reads": 3992184,
+  "writes": 7816,
+  "tensor_coverage": 0.998045,
+  "expert_accesses": 0,
+  "request_bytes": 32,
+  "tck_ps": 1250,
+  "scope": "cold saturated open-loop DRAM-model characterization; not native GPU token speedup",
+  "training": "learned mappings fit selected evaluation window, as CPU grid; no held-out claim",
+  "placement": "first-touch2MiB packed and seed1 2MiB shuffled across16GiB",
+  "mask_positions": "actual exported sector masks; ascending sector order within each controller packet",
+  "excluded": [
+    "expert mappings: no attributed expert accesses in selected window"
+  ],
+  "source": {
+    "source_controller_context": "ctx_0x55daa7395090",
+    "source_total_32B_sectors": null,
+    "source_partial_32B_sectors": 497651518,
+    "estimated_total_32B_sectors": 815291928.0,
+    "source_window": [
+      244587578,
+      248587578
+    ],
+    "window_position": "30% of estimated full stream (Nsight read+write bytes / 32); full replay not finished",
+    "partial_fraction_of_estimate": 0.6103967191491684,
+    "physical_page_ranks": "first-touch over the replay prefix (equal to full-stream ranks for sectors in the window)",
+    "source_csv": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation/ctx_0x55daa7395090/dram.csv (time-limited replay 134150, truncated last row dropped)",
+    "input_sha256": "0d25fce84ab1be49713c932c1f7f8f0b175968965cc5f1e152b9c2a15ade7d64",
+    "provisional": true
+  }
+}
