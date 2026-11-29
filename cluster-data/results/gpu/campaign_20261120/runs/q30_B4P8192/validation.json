@@ -1,10 +1,16 @@
 {
   "case": "q30_B4P8192",
   "capture_output_validated": true,
-  "model_export_validated": false,
+  "model_export_validated": true,
   "hardware_reference_validated": true,
   "scope": "Model counter/export consistency does not establish exact hardware cache or timing behavior",
+  "model_read_bytes": 8234311264,
+  "model_write_bytes": 71034560,
+  "model_kernels": 1301,
   "hardware_read_bytes": 8234673120,
   "hardware_write_bytes": 77260160,
-  "hardware_kernels": 1301
+  "hardware_kernels": 1301,
+  "read_relative_error": -4.394297074417075e-05,
+  "write_relative_error": -0.08057969333741999,
+  "hardware_agreement": "Byte comparison available; report read/write deviations separately. Not an exact physical DRAM trace or native token-time validation."
 }
