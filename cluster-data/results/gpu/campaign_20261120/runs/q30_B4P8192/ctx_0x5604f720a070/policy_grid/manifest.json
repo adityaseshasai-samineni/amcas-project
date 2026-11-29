@@ -1,0 +1,29 @@
+{
+  "total_bursts": 4000000,
+  "window": [
+    0,
+    4000000
+  ],
+  "reads": 3956111,
+  "writes": 43889,
+  "tensor_coverage": 0.99337,
+  "expert_accesses": 2221582,
+  "request_bytes": 32,
+  "tck_ps": 1250,
+  "scope": "cold saturated open-loop DRAM-model characterization; not native GPU token speedup",
+  "training": "learned mappings fit selected evaluation window, as CPU grid; no held-out claim",
+  "placement": "first-touch2MiB packed and seed1 2MiB shuffled across16GiB",
+  "mask_positions": "actual exported sector masks; ascending sector order within each controller packet",
+  "excluded": [],
+  "source": {
+    "source_controller_context": "ctx_0x5604f720a070",
+    "source_total_32B_sectors": 130293907,
+    "source_window": [
+      39088172,
+      43088172
+    ],
+    "physical_page_ranks": "frozen first-touch over complete source context stream",
+    "source_csv": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P8192/capture/simulation/ctx_0x5604f720a070/dram.csv.gz",
+    "input_sha256": "28e65035b6cb14596fda0d7f0841740ddd9da1ba8013e82955180f9596c74c03"
+  }
+}
