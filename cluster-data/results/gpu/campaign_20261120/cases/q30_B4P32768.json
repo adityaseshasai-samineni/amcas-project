@@ -22,14 +22,14 @@
     "AMCAS_NGEN": "3",
     "AMCAS_SKIP_STEPS": "1",
     "AMCAS_TRACE_STEPS": "1",
-    "AMCAS_GPU_LAYERS": "48",
+    "AMCAS_GPU_LAYERS": "47",
     "AMCAS_FA": "-1",
     "AMCAS_CORPUS": "/home/adityaseshasai.s/amcas-pro/results/sessions/corpus.txt",
     "AMCAS_CACHE_DIR": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/kvcache",
     "AMCAS_UBATCH": "128",
     "AMCAS_N_BATCH": "512",
     "AMCAS_DRIVER_BIN": "llama-gpu-batch-v4",
-    "AMCAS_TENSOR_SPLIT": "23,25"
+    "AMCAS_TENSOR_SPLIT": "22"
   },
   "cpu_source": "/home/adityaseshasai.s/amcas-pro/results/fullscale/drbatch",
   "gpu_devices": 2,
@@ -43,11 +43,11 @@
     "prompt_tokens_per_sequence": 32768,
     "full_GPU_offload_required": true
   },
-  "allowed_offload": "48/49",
+  "allowed_offload": "47/49",
   "oom_retry": {
-    "gpu_layers": "48",
-    "tensor_split": "23,25",
+    "gpu_layers": "47",
+    "tensor_split": "22",
     "kv_state_cache": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/kvcache",
-    "note": "prompt KV restored from the native run state file; decode steps traced; 1 leading layer(s) on CPU (not in GPU trace)"
+    "note": "prompt KV restored from the native run state file; decode steps traced; 2 leading layer(s) on CPU (not in GPU trace)"
   }
 }

@@ -12,21 +12,22 @@
 #    multi-day traced prefill is skipped. Only the decode steps run under NVBit.
 #  * rungs go from the exact workload (all 48 layers on GPU) to explicit, recorded
 #    deviations (1..4 leading layers kept on the CPU, allowed_offload in the case JSON).
-#  * a rung failing with CUDA out-of-memory moves to the next rung; any other failure stops.
+#  * a rung failing with CUDA out-of-memory (or NVBit CUDA_ERROR_UNKNOWN at first launch, seen
+#    at ~300 MiB headroom) moves to the next rung; any other failure stops.
 #  * the original case JSON is kept as cases/<case>.json.orig_<jobid>.
 # Usage: sbatch retry_oom.sh CASE
 set -Eeuo pipefail
 A=$HOME/amcas-pro;R=$A/results/gpu/campaign_20261120;E=$A/tracing/mamba/envs/gem5;C=$1
 trap 'bash "$A/tools/publish.sh" "GPU campaign OOM retry $C"' EXIT
 O=$R/runs/$C; J=$R/cases/$C.json; S=/scratch/$USER/amcas-campaign20/$C
-cp -n "$J" "$J.orig_$SLURM_JOB_ID"
+ORIG=${ORIG:-$J.orig_$SLURM_JOB_ID}; [ -f "$ORIG" ] || cp -n "$J" "$ORIG"   # ORIG: reuse the first run's pristine copy
 export AMCAS_CAPTURE_SECONDS=230000
 LOG=$O/oom_retry_$SLURM_JOB_ID.jsonl
 # rung = GPU_LAYERS:TENSOR_SPLIT ("-" = llama.cpp default split). 99 = all 49 (48 layers + output).
-RUNGS="99:- 99:24,25 99:23,26 48:23,25 48:22,26 47:22,25 46:22,24 45:21,24 44:21,23"
+RUNGS=${RUNGS:-"99:- 99:24,25 99:23,26 48:23,25 48:22,26 47:22,25 46:22,24 45:21,24 44:21,23"}
 for rung in $RUNGS; do
  ngl=${rung%%:*}; ts=${rung#*:}
- "$E/bin/python" - "$J.orig_$SLURM_JOB_ID" "$J" "$ngl" "$ts" "$S/kvcache" <<'EOF'
+ "$E/bin/python" - "$ORIG" "$J" "$ngl" "$ts" "$S/kvcache" <<'EOF'
 import json,sys
 src,dst,ngl,ts,cache=sys.argv[1:]
 d=json.load(open(src)); e=d['environment']
@@ -40,7 +41,7 @@ EOF
  mkdir -p "$S/kvcache"; rm -rf "$S/capture/traces"; rm -f "$O/capture.stdout" "$O/capture.stderr"
  echo "=== rung ngl=$ngl ts=$ts $(date)"
  rc=0; "$E/bin/python" "$R/run_case.py" "$C" --mode capture || rc=$?
- oom=$(cat "$O/native.stderr" "$O/capture.stdout" "$O/capture.stderr" 2>/dev/null | grep -ci -e "out of memory" -e "cudaMalloc failed" -e "failed to allocate" || true)
+ oom=$(cat "$O/native.stderr" "$O/capture.stdout" "$O/capture.stderr" 2>/dev/null | grep -ci -e "out of memory" -e "cudaMalloc failed" -e "failed to allocate" -e "nvbit_imp.cpp.*CUDA_ERROR_UNKNOWN" || true)
  mb=$(grep -h -e "model buffer size" -e "KV buffer size" -e "compute buffer size" -e "offloaded" "$O/native.stderr" 2>/dev/null | grep -v Host | tr -s ' ' | tr '\n' ';' | sed 's/"//g')
  echo "{\"rung\":\"$rung\",\"rc\":$rc,\"oom_lines\":$oom,\"time\":\"$(date -Is)\",\"native_buffers\":\"$mb\"}" | tee -a "$LOG"
  if [ $rc = 0 ]; then
