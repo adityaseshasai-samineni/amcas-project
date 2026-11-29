@@ -2112,3 +2112,22 @@ Also: 140851/140852 (q30_n4 grids) moved to node01 (node03 memory fully reserved
   - Repeats passes until the case's capture.status.json is rewritten.
   - Log: runs/q30_pf32/recompress_142845.tsv (file, old bytes, new bytes, replaced/kept, md5 of content).
 - First file: kernel-29 (GPU0) 822 → 476 MB, about 7 min per 800 MB file, roughly 50 MB saved per minute. The trace content seen by post-processing and Accel-Sim is unchanged; only the xz container differs.
+
+## 2026-11-29 07:15 — overnight: q30_pf32 captured; q30_B4P32768 tracing on retry rung 44:21,23
+
+- 141272_8 q30_pf32 capture COMPLETED (16h40). 142845 recompression: 1005 files, 51.4 GB → 30.0 GB, all md5-verified.
+  - Its replay 143366 FAILED with exit 3 (trace copy mismatch, dst 120.64 vs src 120.56 GB). Cause: my recompression's last pass was still replacing files on node04 while rsync copied them.
+  - Fixed: recompress_traces.sh now checks for capture end before every file.
+  - Resubmitted as 143535 (sim-q30_pf32); the copy now matches (3363 files, 120459325213 bytes).
+- 142713 Nsight q30_B4P8192 passed: 1301/1301 kernels, native output match, reads 8.235 GB, writes 77.3 MB.
+- 142756 retry ladder:
+  - 99:-, 99:24,25 and 99:23,26 ran out of memory. The first two OOMed in the NVBit capture; the third failed already in the native run.
+  - 48:23,25 got native to pass and the KV restore to work, then NVBit failed at the first launch with `nvbit_imp.cpp line 1726: CUDA_ERROR_UNKNOWN`. The ladder treated that as non-OOM and stopped.
+  - retry_oom.sh changes: that error now counts as retryable; ORIG= reuses the pristine case JSON; RUNGS= overrides the rung list.
+  - Mistake: 143534 lost its rungs because `sbatch --export=` splits on commas. Resubmitted with exported env as 143536.
+- 143536: rungs 47:22,25, 46:22,24, 46:21,25 and 45:21,24 failed the same way. With 45:21,24, GPU0 had 14.8 GB and GPU1 15.3–15.5 GB used, so GPU1, which holds the output layer, looks like the limit.
+- **Rung 44:21,23 is TRACING** (07:11: 44 kernels in step 1, 0.98 GB). Setup: 44/49 offloaded, so the 5 leading transformer layers (0–4 of 48) run on the CPU and are absent from the GPU trace. GPU0 holds 21 layers, GPU1 22 layers + output; GPU0 used 14.9 GB, GPU1 15.8 GB.
+  - Deviation recorded in the case JSON (`allowed_offload: 44/49`, `oom_retry` note).
+  - Prompt KV was restored from the native run's state files; native and capture tokens are still compared by run_case.
+- 143562: recompress_traces.sh on q30_B4P32768, because q30_B4P8192's trace was 40.7 GB and this case's attention reads 4× more KV.
+- node04 /scratch: 167 GB free (91%). q30_pf32 (≈120 GB) stays until its node03 replay has passed.

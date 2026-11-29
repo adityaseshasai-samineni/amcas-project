@@ -20,6 +20,7 @@ running() { [ ! -f "$R/runs/$C/capture.status.json" ] || [ "$(stat -c %Y "$R/run
 while :; do
  n=0
  while read -r sz f; do
+  running || break   # never touch files once the capture has finished (the copy to node03 follows)
   grep -qxF "$f" <(cut -f1 "$LOG") && continue
   a=$(xz -dc "$D/$f" | md5sum | cut -d' ' -f1)
   xz -dc "$D/$f" | xz -6 -T16 -c > "$T/x.xz"
