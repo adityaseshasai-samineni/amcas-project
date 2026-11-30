@@ -1,0 +1,76 @@
+{
+  "context": "ctx_0x55daa7395090",
+  "expected_kernels": 817,
+  "kernels_completed": 817,
+  "seconds": 79041.09518837929,
+  "controller_packets": 571126814,
+  "conversion": {
+    "controller_packets": 571126814,
+    "read_packets": 570584358,
+    "write_packets": 542456,
+    "read_bytes": 18258699456,
+    "write_bytes": 69375776,
+    "sectors": 572752351,
+    "last_core_cycle": 66871035,
+    "write_offsets": "exported_dirty_sector_mask_ascending_within_packet",
+    "timestamps": "validated_but_not_in_binary_saturated_replay"
+  },
+  "stream": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation_chunked/ctx_0x55daa7395090/masked.dram",
+  "export": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation_chunked/ctx_0x55daa7395090/dram.csv.gz",
+  "chunks": [
+    {
+      "chunk": 0,
+      "of": 4,
+      "kernel_range": [
+        0,
+        204
+      ],
+      "kernels": 204,
+      "kernels_completed": 204,
+      "controller_packets": 140097727,
+      "seconds": 72861.10370874405,
+      "csv": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation_chunked/ctx_0x55daa7395090/k0/dram.csv"
+    },
+    {
+      "chunk": 1,
+      "of": 4,
+      "kernel_range": [
+        204,
+        408
+      ],
+      "kernels": 204,
+      "kernels_completed": 204,
+      "controller_packets": 137864853,
+      "seconds": 72148.90878272057,
+      "csv": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation_chunked/ctx_0x55daa7395090/k1/dram.csv"
+    },
+    {
+      "chunk": 2,
+      "of": 4,
+      "kernel_range": [
+        408,
+        613
+      ],
+      "kernels": 205,
+      "kernels_completed": 205,
+      "controller_packets": 140022642,
+      "seconds": 71802.43540930748,
+      "csv": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation_chunked/ctx_0x55daa7395090/k2/dram.csv"
+    },
+    {
+      "chunk": 3,
+      "of": 4,
+      "kernel_range": [
+        613,
+        817
+      ],
+      "kernels": 204,
+      "kernels_completed": 204,
+      "controller_packets": 153141592,
+      "seconds": 79041.09518837929,
+      "csv": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation_chunked/ctx_0x55daa7395090/k3/dram.csv"
+    }
+  ],
+  "deviation": "kernel list split into 4 contiguous ranges simulated independently (cold caches/DRAM at each range start; dirty L2 at the end of ranges 0..2 not written back); CSV sequence renumbered and core_cycle offset per range",
+  "scope": "independent V100 context model; no interGPU transfer/timing model; cold selectedwindow; source address placement synthetic in downstream replay; kernel list split into 4 contiguous ranges simulated independently (cold caches/DRAM at each range start; dirty L2 at the end of ranges 0..2 not written back); CSV sequence renumbered and core_cycle offset per range"
+}
