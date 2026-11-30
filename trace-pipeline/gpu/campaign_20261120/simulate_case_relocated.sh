@@ -16,7 +16,7 @@ MODE=$1; C=$2; A=$HOME/amcas-pro;R=$A/results/gpu/campaign_20261120;E=$A/tracing
 export PATH=$E/bin:$PATH OPENBLAS_NUM_THREADS=1
 S=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["scratch"])' "$O/capture.status.json")
 M=$O/relocate_copy_done.txt
-count() { find "$S" -path "$S/simulation" -prune -o -type f ! -name 'kernelslist_sim_*' -printf '%s\n' | awk '{n++;b+=$1}END{print n,b}'; }
+count() { find "$S" -path "$S/simulation" -prune -o -path "$S/simulation_chunked" -prune -o -type f ! -name 'kernelslist_sim_*' -printf '%s\n' | awk '{n++;b+=$1}END{print n,b}'; }
 want=$(sed -n 's/.*src=\[\([0-9]* [0-9]*\)\].*/\1/p' "$O/trace_copy_node03.txt")
 if [ "$MODE" = copy ]; then
  D=$3; rm -f "$M"
