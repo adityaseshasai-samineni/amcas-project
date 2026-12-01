@@ -3,3 +3,39 @@ SLURM_JOB_ID = 145474
 SLURM_NODELIST = node03
 SLURM_JOB_GPUS = 
 ==========================================
+  [global] n=4,000,000 cost 468145 -> 462849; bank bit ^= {0: ['row0'], 1: [], 2: [], 3: [], 4: []}
+  [channel] channel hash cost 470713 -> 462458; chan bit ^= {0: [], 1: ['row0'], 2: [], 3: [], 4: []}
+  [joint] channel hash cost 465417 -> 465417; chan bit ^= {0: [], 1: [], 2: [], 3: [], 4: []}
+  [MOP] n=4,000,000 cost 1270532 -> 1262826; bank bit ^= {0: ['row2'], 1: [], 2: [], 3: ['row1'], 4: ['row0']}
+  [region] n=16,384 cost 3635 -> 3635; bank bit ^= {0: [], 1: [], 2: [], 3: [], 4: []}
+  [region] n=431,195 cost 134692 -> 116798; bank bit ^= {0: ['row0', 'row3'], 1: ['row2', 'row8'], 2: [], 3: ['row8'], 4: ['row7']}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Open', 'cycles': 311759, 'time_us': 389.69875, 'row_hit_rate': 0.8264160313140828, 'row_conflict_rate': 0.14412324594052395, 'read_forwarded': 777, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'ClosedCAP', 'cycles': 385309, 'time_us': 481.63625, 'row_hit_rate': 0.689952337598136, 'row_conflict_rate': 0.09885553723786117, 'read_forwarded': 831, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout16', 'cycles': 322223, 'time_us': 402.77875, 'row_hit_rate': 0.7050091966461997, 'row_conflict_rate': 0.029864845807399523, 'read_forwarded': 716, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout64', 'cycles': 306798, 'time_us': 383.4975, 'row_hit_rate': 0.7819071673744299, 'row_conflict_rate': 0.06508295744744161, 'read_forwarded': 781, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout256', 'cycles': 303995, 'time_us': 379.99375000000003, 'row_hit_rate': 0.8195334857791553, 'row_conflict_rate': 0.10453424217381574, 'read_forwarded': 765, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Region', 'cycles': 329207, 'time_us': 411.50875, 'row_hit_rate': 0.8136187434941691, 'row_conflict_rate': 0.13517175643619367, 'read_forwarded': 703, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'HAPPY', 'cycles': 323271, 'time_us': 404.08875, 'row_hit_rate': 0.8151020204040809, 'row_conflict_rate': 0.13932086417283457, 'read_forwarded': 800, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q30_pf32/ctx_0x55c9ddf038e0/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'HAPPYcnt', 'cycles': 457604, 'time_us': 572.005, 'row_hit_rate': 0.6574042192370946, 'row_conflict_rate': 0.09760927234951149, 'read_forwarded': 841, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Adaptive', 'cycles': 313493, 'time_us': 391.86625000000004, 'row_hit_rate': 0.8260304457846991, 'row_conflict_rate': 0.14369580220241845, 'read_forwarded': 760, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3743136, 'writes': 256864, 'mapper': 'RoBaRaCoCh', 'policy': 'Adaptive7_4', 'cycles': 326707, 'time_us': 408.38375, 'row_hit_rate': 0.816916904527036, 'row_conflict_rate': 0.1387244182891807, 'read_forwarded': 805, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
