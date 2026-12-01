@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "contexts": [
+    {
+      "context": "ctx_0x56419697c290",
+      "expected_kernels": 599,
+      "kernels_completed": 599,
+      "seconds": 84973.9963543415,
+      "controller_packets": 260339257,
+      "conversion": {
+        "controller_packets": 260339257,
+        "read_packets": 260072823,
+        "write_packets": 266434,
+        "read_bytes": 8322330336,
+        "write_bytes": 34058432,
+        "sectors": 261137149,
+        "last_core_cycle": 22701764,
+        "write_offsets": "exported_dirty_sector_mask_ascending_within_packet",
+        "timestamps": "validated_but_not_in_binary_saturated_replay"
+      },
+      "stream": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture/simulation/ctx_0x56419697c290/masked.dram",
+      "export": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture/simulation/ctx_0x56419697c290/dram.csv.gz",
+      "scope": "independent V100 context model; no interGPU transfer/timing model; cold selectedwindow; source address placement synthetic in downstream replay"
+    },
+    {
+      "context": "ctx_0x5641969e1d30",
+      "expected_kernels": 579,
+      "kernels_completed": 579,
+      "seconds": 71106.17667341232,
+      "controller_packets": 240423829,
+      "conversion": {
+        "controller_packets": 240423829,
+        "read_packets": 240183178,
+        "write_packets": 240651,
+        "read_bytes": 7685861696,
+        "write_bytes": 30765184,
+        "sectors": 241144590,
+        "last_core_cycle": 20561918,
+        "write_offsets": "exported_dirty_sector_mask_ascending_within_packet",
+        "timestamps": "validated_but_not_in_binary_saturated_replay"
+      },
+      "stream": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture/simulation/ctx_0x5641969e1d30/masked.dram",
+      "export": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture/simulation/ctx_0x5641969e1d30/dram.csv.gz",
+      "scope": "independent V100 context model; no interGPU transfer/timing model; cold selectedwindow; source address placement synthetic in downstream replay"
+    }
+  ],
+  "kernels_total": 1178
+}
