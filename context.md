@@ -2177,3 +2177,13 @@ User asked whether q7_B4P32768 matters (answer: it's the dense batched long-cont
 
 - Policy grid 144718 (q7_B4P32768_c4, standard 30% window) COMPLETED, 400 replays. Ramulator vs identity+Open, packed: chan 256 B 0.665, xor_global_chan 0.710, xor_global 1.011, identity 2 KiB 0.539, chan 2 KiB 0.540, ClosedCAP 1.178, best 0.530 (region, 2 KiB, Timeout256). The same 4×32k case's (b) window at 42.7% of the stream gave chan 0.903 and 2 KiB 0.655. So the single-window result depends on where in the stream it sits (likely an attention-heavy vs matmul-heavy phase). At 30%, the gain is stronger than q7_32k (0.743 / 0.640), and that replaces my 11-30 note that it was weaker. 2 KiB interleave beats the 256 B channel hash at both positions.
 - Progress: q30_pf32 has launched all 1678 kernels (last one running). q30_B4P32768 is at 1120/1178, about 2 h left. 144060 (q7_B4P32768 full replay) is 29 h in.
+
+## 2026-12-01 19:00 — q30_pf32 and q30_B4P32768 replays, grids and uploads done; campaign 20/20
+
+- 143535 sim-q30_pf32 COMPLETED (2-04:44). Sim vs Nsight: reads −0.4%, writes −4.2% (1678/1678 kernels). Grids 145473/145474, upload 145475 COMPLETED. Cleanup 143659 deleted node04 capture (3363 files, 120.5 GB) at 11:35.
+- 143760 sim-q30_B4P32768 COMPLETED (1-19:33). Reads +0.1%, writes −8.0% (1178/1178). Grids 145496/145497, upload 145498 COMPLETED. node04 copy of this case NOT deleted (7 recompressed files differ in size from node03; needs handling first).
+- Packed grid, cycles vs identity 256 B + Open (per context):
+  - q30_pf32 ctx A / B: chan 0.907 / 0.966; 2 KiB identity 1.110 / 1.153; ClosedCAP 1.168 / 1.236; best 0.873 (chan, Timeout64) / 0.940 (chan, Timeout256).
+  - q30_B4P32768 ctx A / B: chan 0.996 / 0.999; xor_global_chan 0.963 / 0.994; 2 KiB identity 1.033 / 0.946; ClosedCAP 1.253 / 1.221; best 0.954 (xor_global_chan, Timeout256) / 0.881 (region 2 KiB, Timeout64).
+- Takeaway: the Qwen3-30B MoE cases gain little (≤13%) and 2 KiB interleave does not generalize to them (hurts q30_pf32 by 10–15%), unlike the dense q7 long-context cases (2 KiB best). Closed page loses everywhere.
+- Only 144060 (q7_B4P32768 full continuous replay, node07, cross-check for the c4 split) still running, ~1.5 d in.
