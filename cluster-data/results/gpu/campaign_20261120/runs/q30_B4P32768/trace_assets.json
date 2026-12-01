@@ -1,0 +1,53 @@
+{
+  "validated_simulation": true,
+  "assets": [
+    {
+      "context": "ctx_0x56419697c290",
+      "source_file": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture/simulation/ctx_0x56419697c290/dram.csv.gz",
+      "bytes": 2807029946,
+      "sha256": "e6ac47ca9fd29b5dfce9e26cb719c18bbefeca3476d2b6e76e43c282e7ead321",
+      "parts": [
+        {
+          "name": "accelsim20-q30_B4P32768-ctx_0x56419697c290-e6ac47ca9fd2.csv.gz.part001of002",
+          "url": "https://github.com/adityaseshasai-samineni/amcas-project/releases/download/traces-2026-11-03/accelsim20-q30_B4P32768-ctx_0x56419697c290-e6ac47ca9fd2.csv.gz.part001of002",
+          "offset": 0,
+          "bytes": 1900000000,
+          "sha256": "505d341efd0fbe40ce586c5f40f49b9b18b72bf330f9b0af789ce647882bfc7c"
+        },
+        {
+          "name": "accelsim20-q30_B4P32768-ctx_0x56419697c290-e6ac47ca9fd2.csv.gz.part002of002",
+          "url": "https://github.com/adityaseshasai-samineni/amcas-project/releases/download/traces-2026-11-03/accelsim20-q30_B4P32768-ctx_0x56419697c290-e6ac47ca9fd2.csv.gz.part002of002",
+          "offset": 1900000000,
+          "bytes": 907029946,
+          "sha256": "acea857b4daa8cccc8193e689f1ccbe4ee5aa83251138473b5132c2869744fdc"
+        }
+      ],
+      "schema": "sequence,core_cycle,partition,address_hex,write,bytes,access_type,sector_mask",
+      "scope": "simulated controller admissions, not measured hardwareDRAMcommands"
+    },
+    {
+      "context": "ctx_0x5641969e1d30",
+      "source_file": "/scratch/adityaseshasai.s/amcas-campaign20/q30_B4P32768/capture/simulation/ctx_0x5641969e1d30/dram.csv.gz",
+      "bytes": 2590501880,
+      "sha256": "f0743fbbd7acdd1beac73e03a4477bcefa3a80b82b00b026cc0d883825165836",
+      "parts": [
+        {
+          "name": "accelsim20-q30_B4P32768-ctx_0x5641969e1d30-f0743fbbd7ac.csv.gz.part001of002",
+          "url": "https://github.com/adityaseshasai-samineni/amcas-project/releases/download/traces-2026-11-03/accelsim20-q30_B4P32768-ctx_0x5641969e1d30-f0743fbbd7ac.csv.gz.part001of002",
+          "offset": 0,
+          "bytes": 1900000000,
+          "sha256": "cd2c15c10ac3bdf71668355bb3bc4cfbb1b70bccd31ab5c42c1dc2c71cb18bfb"
+        },
+        {
+          "name": "accelsim20-q30_B4P32768-ctx_0x5641969e1d30-f0743fbbd7ac.csv.gz.part002of002",
+          "url": "https://github.com/adityaseshasai-samineni/amcas-project/releases/download/traces-2026-11-03/accelsim20-q30_B4P32768-ctx_0x5641969e1d30-f0743fbbd7ac.csv.gz.part002of002",
+          "offset": 1900000000,
+          "bytes": 690501880,
+          "sha256": "b34fab341097f9eb2ff7a907323718dc41083ba3c69227bcfc02ecb5f4f726d3"
+        }
+      ],
+      "schema": "sequence,core_cycle,partition,address_hex,write,bytes,access_type,sector_mask",
+      "scope": "simulated controller admissions, not measured hardwareDRAMcommands"
+    }
+  ]
+}
