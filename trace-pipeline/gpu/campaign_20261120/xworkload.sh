@@ -10,4 +10,4 @@ A=$HOME/amcas-pro;W=$A/tracing;R=$A/results/gpu/campaign_20261120;E=$W/mamba/env
 trap 'bash "$A/tools/publish.sh" "GPU campaign cross-workload fixed-mask test"' EXIT
 export PATH=$E/bin:$PATH LD_LIBRARY_PATH=$E/lib:$W/ramulator2-gpu-drain PYTHONPATH=$W/ramulator2-gpu-drain/python:$A/tools:$A/gpu OPENBLAS_NUM_THREADS=1
 mkdir -p "$R/xworkload"
-python "$R/xworkload.py" "$R/xworkload/results.json" "/scratch/$USER/amcas-xworkload" 6
+python "$R/xworkload.py" "$R/xworkload/results.json" "/scratch/$USER/amcas-xworkload" "${XW_PROCS:-6}"
