@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "contexts": [
+    {
+      "context": "ctx_0x55daa7395090",
+      "expected_kernels": 817,
+      "kernels_completed": 817,
+      "seconds": 178919.61693692207,
+      "controller_packets": 570019735,
+      "conversion": {
+        "controller_packets": 570019735,
+        "read_packets": 569475060,
+        "write_packets": 544675,
+        "read_bytes": 18223201920,
+        "write_bytes": 69665824,
+        "sectors": 571652117,
+        "last_core_cycle": 66916560,
+        "write_offsets": "exported_dirty_sector_mask_ascending_within_packet",
+        "timestamps": "validated_but_not_in_binary_saturated_replay"
+      },
+      "stream": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation/ctx_0x55daa7395090/masked.dram",
+      "export": "/scratch/adityaseshasai.s/amcas-campaign20/q7_B4P32768/capture/simulation/ctx_0x55daa7395090/dram.csv.gz",
+      "scope": "independent V100 context model; no interGPU transfer/timing model; cold selectedwindow; source address placement synthetic in downstream replay"
+    }
+  ],
+  "kernels_total": 817
+}
