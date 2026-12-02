@@ -3,3 +3,69 @@ SLURM_JOB_ID = 145615
 SLURM_NODELIST = node03
 SLURM_JOB_GPUS = 
 ==========================================
+  [global] n=4,000,000 cost 466601 -> 447646; bank bit ^= {0: ['row3', 'row8'], 1: ['row0', 'row7'], 2: ['row7'], 3: ['row3'], 4: ['row8']}
+  [channel] channel hash cost 497925 -> 353218; chan bit ^= {0: ['row0', 'row1', 'row7'], 1: ['row2', 'row0'], 2: ['row4', 'row8'], 3: ['row0'], 4: ['row3']}
+  [joint] channel hash cost 478970 -> 358226; chan bit ^= {0: ['row0', 'row6'], 1: ['row2', 'row5'], 2: ['row5', 'row1'], 3: [], 4: ['row7']}
+  [MOP] n=4,000,000 cost 1193039 -> 1189994; bank bit ^= {0: ['row3'], 1: [], 2: [], 3: ['row5'], 4: []}
+  [region] n=3,987,085 cost 465234 -> 438701; bank bit ^= {0: ['row6', 'row4', 'row5'], 1: ['row0', 'row1'], 2: ['row3'], 3: ['row3'], 4: ['row8']}
+  [region] n=12,915 cost 2724 -> 2724; bank bit ^= {0: [], 1: [], 2: [], 3: [], 4: []}
+[[Ramulator::LoadStoreTrace] [[32minfo[0m] Ramulator::LoadStoreTraceLoading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...] [[32minfo[0m] 
+Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Open', 'cycles': 485732, 'time_us': 607.165, 'row_hit_rate': 0.85750525, 'row_conflict_rate': 0.1122, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'ClosedCAP', 'cycles': 575239, 'time_us': 719.04875, 'row_hit_rate': 0.698338, 'row_conflict_rate': 0.08608625, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout16', 'cycles': 536205, 'time_us': 670.25625, 'row_hit_rate': 0.584418, 'row_conflict_rate': 0.06035675, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout64', 'cycles': 494545, 'time_us': 618.18125, 'row_hit_rate': 0.7772455, 'row_conflict_rate': 0.093433, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout256', 'cycles': 484025, 'time_us': 605.03125, 'row_hit_rate': 0.847303, 'row_conflict_rate': 0.103024, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Region', 'cycles': 575239, 'time_us': 719.04875, 'row_hit_rate': 0.698338, 'row_conflict_rate': 0.08608625, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'HAPPY', 'cycles': 508962, 'time_us': 636.2025, 'row_hit_rate': 0.84866875, 'row_conflict_rate': 0.10842725, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_identity.trc ...
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'HAPPYcnt', 'cycles': 713079, 'time_us': 891.34875, 'row_hit_rate': 0.7231205, 'row_conflict_rate': 0.06778275, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Adaptive', 'cycles': 487540, 'time_us': 609.4250000000001, 'row_hit_rate': 0.857395, 'row_conflict_rate': 0.11210625, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+{'mapping': 'identity', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Adaptive7_4', 'cycles': 606198, 'time_us': 757.7475000000001, 'row_hit_rate': 0.83904975, 'row_conflict_rate': 0.11004175, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[[Ramulator::LoadStoreTrace] [[32minfo[0m] Ramulator::LoadStoreTraceLoading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...] [[32minfo[0m] 
+Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Open', 'cycles': 485484, 'time_us': 606.855, 'row_hit_rate': 0.85722525, 'row_conflict_rate': 0.112967, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'ClosedCAP', 'cycles': 577268, 'time_us': 721.585, 'row_hit_rate': 0.697992, 'row_conflict_rate': 0.08689825, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout16', 'cycles': 538203, 'time_us': 672.75375, 'row_hit_rate': 0.584145, 'row_conflict_rate': 0.06083725, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout64', 'cycles': 494157, 'time_us': 617.69625, 'row_hit_rate': 0.777178, 'row_conflict_rate': 0.09428575, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Timeout256', 'cycles': 484293, 'time_us': 605.36625, 'row_hit_rate': 0.846585, 'row_conflict_rate': 0.1039605, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Region', 'cycles': 577268, 'time_us': 721.585, 'row_hit_rate': 0.697992, 'row_conflict_rate': 0.08689825, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'HAPPY', 'cycles': 511659, 'time_us': 639.57375, 'row_hit_rate': 0.8477275, 'row_conflict_rate': 0.109169, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loading trace file /home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/runs/q7_B4P32768/ctx_0x55daa7395090/policy_grid/packed_s8_xor_global.trc ...
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'HAPPYcnt', 'cycles': 715316, 'time_us': 894.145, 'row_hit_rate': 0.72206125, 'row_conflict_rate': 0.0681505, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+[Ramulator::LoadStoreTrace] [[32minfo[0m] Loaded 4000000 lines.
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Adaptive', 'cycles': 492633, 'time_us': 615.79125, 'row_hit_rate': 0.8564375, 'row_conflict_rate': 0.1131125, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}
+{'mapping': 'xor_global', 'placement': 'packed', 'channel_interleave_bytes': 256, 'ramulator_interleave_bits': 3, 'reads': 3996096, 'writes': 3904, 'mapper': 'RoBaRaCoCh', 'policy': 'Adaptive7_4', 'cycles': 610312, 'time_us': 762.89, 'row_hit_rate': 0.83743075, 'row_conflict_rate': 0.11089275, 'read_forwarded': 0, 'write_coalesced': 0, 'drain_guard_memory_cycles': 128}

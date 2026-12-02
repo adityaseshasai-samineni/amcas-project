@@ -8,3 +8,7 @@ trace copy node03 -> node07.local: want=[1638 67968330248] have=[1638 6796833024
 {"case": "q7_B4P32768", "capture_output_validated": true, "model_export_validated": true, "hardware_reference_validated": true, "scope": "Model counter/export consistency does not establish exact hardware cache or timing behavior", "model_read_bytes": 18223201920, "model_write_bytes": 69665824, "model_kernels": 817, "hardware_read_bytes": 26015456704, "hardware_write_bytes": 73884992, "hardware_kernels": 817, "read_relative_error": -0.29952404344306216, "write_relative_error": -0.05710453348902034, "hardware_agreement": "Byte comparison available; report read/write deviations separately. Not an exact physical DRAM trace or native token-time validation."}
 q7_B4P32768 ctx_0x55daa7395090 policy_job 145615
 Submitted batch job 145616
+wrote analysis/tables.md and 3 figures; validation failures: none
+wrote analysis/fullscale/headline.md
+wrote analysis/fullscale/tables.md
+publish: pushed 82cb47b
