@@ -67,9 +67,13 @@ def main():
     placements = ('packed', 'thp')
     streams = os.environ.get('HY_STREAM_CASES', '').split()
     if streams:  # held-out positions: 10% and 70% of each context's full stream (the grid window is at 30%), packed only
-        windows = [f'{c}/{d.name}@{pct}' for c in streams
-                   for d in sorted(pathlib.Path(f"/scratch/{os.environ['USER']}/amcas-campaign20/{c}/capture/simulation").glob('ctx_*'))
-                   for pct in (10, 70)]
+        windows = []
+        for c in streams:
+            for d in sorted(pathlib.Path(f"/scratch/{os.environ['USER']}/amcas-campaign20/{c}/capture/simulation").glob('ctx_*')):
+                n = (d / 'masked.dram').stat().st_size // 8
+                if n < 10 * 4000000:  # 10%/30%/70% windows would overlap or crowd each other (as holdout.py requires)
+                    print(f'skip {c}/{d.name}: stream {n} sectors < 40M', flush=True); continue
+                windows += [f'{c}/{d.name}@{pct}' for pct in (10, 70)]
         placements = ('packed',)
     res = json.load(open(out)) if out.is_file() else []
     done = {(r['eval'], r['placement']) for r in res}

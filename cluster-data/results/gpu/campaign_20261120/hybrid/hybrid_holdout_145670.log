@@ -352,3 +352,7 @@ Traceback (most recent call last):
     m = np.memmap(src, dtype=U, mode='r'); mp_ = np.memmap(src + '.packed', dtype=U, mode='r'); n = len(m); assert n == len(mp_) and n >= 10 * 4000000
                                                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
+wrote analysis/tables.md and 3 figures; validation failures: none
+wrote analysis/fullscale/headline.md
+wrote analysis/fullscale/tables.md
+publish: pushed d520e68
