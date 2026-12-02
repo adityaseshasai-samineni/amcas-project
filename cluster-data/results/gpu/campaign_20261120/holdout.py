@@ -28,6 +28,11 @@ POLS = ['Open', 'Timeout256']
 U = np.uint64
 
 
+def save(obj, path):
+    """Atomic JSON write (temp file + rename): a quota or crash never leaves a truncated results file."""
+    tmp = pathlib.Path(str(path) + '.tmp'); json.dump(obj, open(tmp, 'w'), indent=1); os.replace(tmp, path)
+
+
 def replay(t):
     import ramulator as rm
     path, pol, meta = t; path = pathlib.Path(path)
@@ -60,7 +65,9 @@ def apply(L, intra, ch, f):
 
 
 def main():
-    src, out = sys.argv[1:3]; out = pathlib.Path(out); work = out.parent / (out.stem + '_work'); work.mkdir(parents=True, exist_ok=True)
+    src, out = sys.argv[1:3]; out = pathlib.Path(out)
+    # temporary traces on node-local /scratch: they are ~1 GB per window and home has a 100 GB quota
+    work = pathlib.Path(os.environ.get('HOLDOUT_WORK', f"/scratch/{os.environ['USER']}/amcas-holdout")) / (out.stem + '_work'); work.mkdir(parents=True, exist_ok=True)
     arr = np.memmap(src, dtype=np.uint64, mode='r'); pk = np.memmap(src + '.packed', dtype=np.uint64, mode='r')
     n = len(arr); assert n == len(pk) and n >= 10 * W, n
     starts = {'10': int(n * .1), '30': min(int(n * .3), n - W), '70': int(n * .7)}
@@ -88,7 +95,7 @@ def main():
         res = json.load(open(out)) if out.is_file() else []
         with mp.get_context('spawn').Pool(int(sys.argv[3]) if len(sys.argv) > 3 else 4) as pool:
             for r in pool.imap_unordered(replay, tasks):
-                res.append(r); json.dump(res, open(out, 'w'), indent=1); print(r, flush=True)
+                res.append(r); save(res, out); print(r, flush=True)
         for p in work.glob('*'): p.unlink()
     work.rmdir()
 

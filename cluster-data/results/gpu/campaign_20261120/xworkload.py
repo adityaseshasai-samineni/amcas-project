@@ -21,7 +21,7 @@ import json, os, pathlib, sys, multiprocessing as mp
 import numpy as np
 A = pathlib.Path.home() / 'amcas-pro'; sys.path[:0] = [str(A / 'tools'), str(A / 'gpu'), str(pathlib.Path(__file__).parent)]
 import remap as R, region_remap as RR, memsys_study as MS, gpu_replay as G
-from holdout import replay, fit, apply
+from holdout import replay, fit, apply, save
 
 I = A / 'tracing/campaign20-grid-input'
 U = np.uint64
@@ -76,7 +76,7 @@ def main():
                     tasks += [(str(p), pol, dict(meta0, mapping=name)) for pol in POLS]
                 with mp.get_context('spawn').Pool(procs) as pool:
                     for r in pool.imap_unordered(replay, tasks):
-                        res.append(r); json.dump(res, open(out, 'w'), indent=1)
+                        res.append(r); save(res, out)
                 print(w, placement, 1 << s8, len(tasks), 'replays', flush=True)
                 for p in work.glob('*.trc'): p.unlink()
 
