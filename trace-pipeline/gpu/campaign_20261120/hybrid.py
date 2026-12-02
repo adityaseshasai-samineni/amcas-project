@@ -38,8 +38,14 @@ KV = X.CLASSES.index('KV cache')
 
 
 def load(key, placement):
-    p = I / key / 'window.dram'
-    arr = np.fromfile(p, dtype=U); pa = np.fromfile(str(p) + '.packed', dtype=U); assert len(arr) == len(pa)
+    if '@' in key:  # held-out window CASE/ctx@PCT from the full node-local stream (HY_STREAM_CASES mode)
+        k, pct = key.split('@'); c, ctx = k.split('/')
+        src = f"/scratch/{os.environ['USER']}/amcas-campaign20/{c}/capture/simulation/{ctx}/masked.dram"
+        m = np.memmap(src, dtype=U, mode='r'); mp_ = np.memmap(src + '.packed', dtype=U, mode='r'); n = len(m); assert n == len(mp_) and n >= 10 * 4000000
+        s0 = int(n * int(pct) / 100); arr = np.asarray(m[s0:s0 + 4000000]); pa = np.asarray(mp_[s0:s0 + 4000000])
+    else:
+        p = I / key / 'window.dram'
+        arr = np.fromfile(p, dtype=U); pa = np.fromfile(str(p) + '.packed', dtype=U); assert len(arr) == len(pa)
     if SMOKE: arr, pa = arr[:SMOKE], pa[:SMOKE]
     st = (arr & U(1)).astype(bool); va = ((arr >> U(1)) << U(5)).view(np.int64)
     if placement == 'thp':
@@ -58,12 +64,23 @@ def main():
     windows = sorted(str(d.relative_to(I)) for d in I.glob('*/ctx_*')
                      if (d / 'window.dram.packed').is_file() and not d.parent.name.endswith(('_c4', '_p520')))
     if SMOKE: windows = [w for w in windows if w.startswith(('q7_32k/', 'q30_pf32/'))][:2]
+    placements = ('packed', 'thp')
+    streams = os.environ.get('HY_STREAM_CASES', '').split()
+    if streams:  # held-out positions: 10% and 70% of each context's full stream (the grid window is at 30%), packed only
+        windows = []
+        for c in streams:
+            for d in sorted(pathlib.Path(f"/scratch/{os.environ['USER']}/amcas-campaign20/{c}/capture/simulation").glob('ctx_*')):
+                n = (d / 'masked.dram').stat().st_size // 8
+                if n < 10 * 4000000:  # 10%/30%/70% windows would overlap or crowd each other (as holdout.py requires)
+                    print(f'skip {c}/{d.name}: stream {n} sectors < 40M', flush=True); continue
+                windows += [f'{c}/{d.name}@{pct}' for pct in (10, 70)]
+        placements = ('packed',)
     res = json.load(open(out)) if out.is_file() else []
     done = {(r['eval'], r['placement']) for r in res}
     RR.cost2.__defaults__ = (2.0, 40.0); MS.cost3.__defaults__ = (2.0, 40.0); R.cost.__defaults__ = (2.0, 40.0)
-    for placement in ('packed', 'thp'):
+    for placement in placements:
         L11 = layout(11); L8 = layout(8)  # leave LAYOUTS['campaign'] at s=8 while fitting, as xworkload.py does
-        ti, tc = L8.to_intra(np.concatenate([load(k, placement)[0] for k in TRAIN]))
+        ti, tc = L8.to_intra(np.concatenate([load(k, placement)[0] for k in TRAIN]))  # trainer = grid windows, unchanged
         pooled = fit(L8, ti, tc.astype(np.int64))
         for w in windows:
             if (w, placement) in done: continue

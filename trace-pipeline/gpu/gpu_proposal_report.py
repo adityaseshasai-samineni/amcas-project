@@ -191,6 +191,19 @@ if hy:
           ("chan pooled 256 B + Timeout256", "chan_pooled", "Timeout256"), ("identity 2 KiB everywhere + Timeout256", "identity_2k", "Timeout256"),
           ("**hybrid: KV pages 2 KiB, rest 256 B + Open**", "hyb_kv2k", "Open"), ("**hybrid: KV pages 2 KiB, rest 256 B + Timeout256**", "hyb_kv2k", "Timeout256"),
           ("**hybrid + chan: KV pages 2 KiB, rest chan pooled 256 B + Timeout256**", "hyb_kv2k_chan", "Timeout256")]
+    GATED = ("**size-gated hybrid + chan + Timeout256** (KV pages 2 KiB only if the model's K row per token per layer is >= 1 KiB; rule chosen after seeing q05_32k)", "gated", "Timeout256")
+    _kr = {}
+    def krow(case):
+        """bytes of cache_k_l0 per token (ne0 x element size), from the capture's tensor map"""
+        if case not in _kr:
+            _kr[case] = 0
+            f = f"{ROOT}/runs/{case}/capture.tensors.tsv"
+            if os.path.exists(f):
+                for line in open(f):
+                    p = line.rstrip("\n").split("\t")
+                    if len(p) > 7 and p[1] == "cache_k_l0":
+                        _kr[case] = int(p[6]) * {"f16": 2, "f32": 4, "bf16": 2, "q8_0": 1}.get(p[4], 2); break
+        return _kr[case]
     # consistency: hybrid.py's identity / identity_2k / chan_pooled must reproduce xworkload.py's cells exactly
     chk = []
     if xw:
@@ -214,16 +227,20 @@ if hy:
         L += [f"### {pl} placement ({len(keys)} windows)", "",
               "| configuration | " + " | ".join(present) + " | all (geomean) | worst window | windows worse than default by >0.5% |",
               "|---|" + "---|" * (len(present) + 3)]
-        for name, m, pol in HC:
-            ratios = {k: H[k][(m, pol)]["cycles"] / H[k][("identity", "Open")]["cycles"] for k in keys if (m, pol) in H[k] and ("identity", "Open") in H[k]}
+        for name, m, pol in HC + [GATED]:
+            if m == "gated":  # 2 KiB on KV pages only for models whose K row per token per layer is >= 1 KiB; else chan only
+                ratios = {k: H[k][("hyb_kv2k_chan" if krow(k[1]) >= 1024 else "chan_pooled", "Timeout256")]["cycles"] / H[k][("identity", "Open")]["cycles"]
+                          for k in keys if ("hyb_kv2k_chan", "Timeout256") in H[k] and ("chan_pooled", "Timeout256") in H[k] and ("identity", "Open") in H[k]}
+            else:
+                ratios = {k: H[k][(m, pol)]["cycles"] / H[k][("identity", "Open")]["cycles"] for k in keys if (m, pol) in H[k] and ("identity", "Open") in H[k]}
             if not ratios: continue
             per = [f3(gm([v for k, v in ratios.items() if cls(k[1]) == c])) for c in present]
             wk = max(ratios, key=ratios.get); bad = sum(v > 1.005 for v in ratios.values())
             L.append(f"| {name} | " + " | ".join(per) + f" | **{f3(gm(list(ratios.values())))}** | {f3(ratios[wk])} ({wk[0]}) | {bad} of {len(ratios)} |")
         L.append("")
     L += ["### Per-window detail (packed): KV share, default, hybrid + chan (Timeout256), 2 KiB everywhere, chan only", "",
-          "| class | window | KV share of sectors | default hit / lat | hybrid+chan T256: ratio / hit / lat | 2 KiB everywhere T256 | chan pooled 256 B T256 |",
-          "|---|---|---|---|---|---|---|"]
+          "| class | window | K row (B/token/layer) | KV share of sectors | default hit / lat | hybrid+chan T256: ratio / hit / lat | 2 KiB everywhere T256 | chan pooled 256 B T256 |",
+          "|---|---|---|---|---|---|---|---|"]
     for c in CLASS_ORDER:
         for k in sorted(k for k in H if k[2] == "packed"):
             if cls(k[1]) != c: continue
@@ -231,9 +248,47 @@ if hy:
             if not b: continue
             rr = lambda m, pol="Timeout256": f3(R[(m, pol)]["cycles"] / b["cycles"]) if (m, pol) in R else "—"
             hcx = R.get(("hyb_kv2k_chan", "Timeout256"))
-            L.append(f"| {c} | {k[0]} | {f3(b['kv_sector_share'])} | {f3(b['row_hit_rate'])} / {f1(lat(b))} | "
+            L.append(f"| {c} | {k[0]} | {krow(k[1])} | {f3(b['kv_sector_share'])} | {f3(b['row_hit_rate'])} / {f1(lat(b))} | "
                      + (f"{f3(hcx['cycles'] / b['cycles'])} / {f3(hcx['row_hit_rate'])} / {f1(lat(hcx))}" if hcx else "—")
                      + f" | {rr('identity_2k')} | {rr('chan_pooled')} |")
+
+# ---------------------------------------------------------------- 2c. hybrid at held-out stream positions
+hhp = f"{ROOT}/hybrid/holdout_results.json"
+hh = json.load(open(hhp)) if os.path.exists(hhp) and hy else []
+if hh:
+    HH = defaultdict(dict)
+    for x in hh:  # eval = CASE/ctx@PCT
+        HH[x["eval"]][(x["mapping"], x["policy"])] = x
+    for x in hy:  # the 30% grid windows, packed
+        if x["placement"] == "packed": HH[x["eval"] + "@30"][(x["mapping"], x["policy"])] = x
+    ctxs = sorted({e.split("@")[0] for e in HH if not e.endswith("@30")})
+    CF = [("hybrid + chan T256", lambda e: ("hyb_kv2k_chan", "Timeout256")),
+          ("size-gated hybrid + chan T256", lambda e: ("hyb_kv2k_chan" if krow(e.split("/")[0]) >= 1024 else "chan_pooled", "Timeout256")),
+          ("chan pooled 256 B T256", lambda e: ("chan_pooled", "Timeout256")),
+          ("2 KiB everywhere T256", lambda e: ("identity_2k", "Timeout256"))]
+    L += ["### Hybrid at held-out stream positions (packed)", "",
+          "The same fixed configurations on 4M-sector windows at 10% and 70% of each context's full DRAM stream (`hybrid.py` with "
+          "HY_STREAM_CASES), next to the 30% grid window. q7_B4P32768 is absent: its full stream is no longer on disk.", "",
+          "| window set | windows | " + " | ".join(n for n, _ in CF) + " |", "|---|---|" + "---|" * len(CF)]
+    for nm, sel in (("10% and 70% (held out)", lambda e: not e.endswith("@30")), ("30% (grid window), same contexts", lambda e: e.endswith("@30") and e.split("@")[0] in ctxs),
+                    ("all three positions", lambda e: e.split("@")[0] in ctxs)):
+        es = [e for e in HH if sel(e) and ("identity", "Open") in HH[e]]
+        cells = []
+        for _, key in CF:
+            v = [HH[e][key(e)]["cycles"] / HH[e][("identity", "Open")]["cycles"] for e in es if key(e) in HH[e]]
+            cells.append(f"{f3(gm(v))} (worst {f3(max(v))})" if v else "—")
+        L.append(f"| {nm} | {len(es)} | " + " | ".join(cells) + " |")
+    L += ["", "| class | context | position | KV share | " + " | ".join(n for n, _ in CF) + " |", "|---|---|---|---|" + "---|" * len(CF)]
+    for c in CLASS_ORDER:
+        for ctx in ctxs:
+            case = ctx.split("/")[0]
+            if cls(case) != c: continue
+            for pos in ("10", "30", "70"):
+                R = HH.get(f"{ctx}@{pos}")
+                if not R or ("identity", "Open") not in R: continue
+                b = R[("identity", "Open")]
+                cells = [f3(R[key(ctx)]["cycles"] / b["cycles"]) if key(ctx) in R else "—" for _, key in CF]
+                L.append(f"| {c} | {case}/{ctx.split('/')[1][-4:]} | {pos}% | {f3(b['kv_sector_share'])} | " + " | ".join(cells) + " |")
 
 # ---------------------------------------------------------------- 3. held-out windows
 hs = sorted(glob.glob(f"{ROOT}/holdout/*.json"))
