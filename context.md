@@ -2187,3 +2187,11 @@ User asked whether q7_B4P32768 matters (answer: it's the dense batched long-cont
   - q30_B4P32768 ctx A / B: chan 0.996 / 0.999; xor_global_chan 0.963 / 0.994; 2 KiB identity 1.033 / 0.946; ClosedCAP 1.253 / 1.221; best 0.954 (xor_global_chan, Timeout256) / 0.881 (region 2 KiB, Timeout64).
 - Takeaway: the Qwen3-30B MoE cases gain little (≤13%) and 2 KiB interleave does not generalize to them (hurts q30_pf32 by 10–15%), unlike the dense q7 long-context cases (2 KiB best). Closed page loses everywhere.
 - Only 144060 (q7_B4P32768 full continuous replay, node07, cross-check for the c4 split) still running, ~1.5 d in.
+
+## 2026-12-02 14:00 — q7_B4P32768 full continuous replay done; confirms the 4-chunk split
+
+- 144060 (node07) COMPLETED in 2-01:42, 817/817 kernels; grid 145615 and upload 145616 COMPLETED. No jobs running or pending.
+- Full vs split (c4): packets 570,019,735 vs 571,126,814 (−0.19%); reads 18.223 vs 18.259 GB; writes 69.67 vs 69.38 MB. Sim vs Nsight for the full run: reads −30.0%, writes −5.7% (same flash-attn KV refetch gap).
+- 30% window starts at sector 171,495,635 (full) vs 171,825,705 (c4), 330k apart.
+- Packed grid, full vs c4: chan 0.685 vs 0.665; 2 KiB identity 0.540 vs 0.539; ClosedCAP 1.184 vs 1.178; best 0.530 vs 0.530 (region 2 KiB Timeout256 in both).
+- The full run is the canonical q7_B4P32768 result; c4 stays as a validated alias. The deferred c4 release upload is no longer needed.
