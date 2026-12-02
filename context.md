@@ -2221,3 +2221,8 @@ User asked whether q7_B4P32768 matters (answer: it's the dense batched long-cont
 - K row per token per layer (cache_k_l0 ne0 × 2 B): Qwen2.5-0.5B 256 B, stories15M 576 B, Qwen2.5-7B and Qwen3-30B-A3B 1 KiB.
 - DRAMsim3 agrees on direction, but its measured read latency rises where cycles fall (queue depth in saturated replay), so the claim is DRAM service time, not per-access latency.
 - Outputs: analysis/gpu/proposal.md (new), analysis/gpu/latency.md/.csv regenerated (aliases excluded), PIPELINE_WALKTHROUGH.md sections 1d, 3, 4, 5, 6 rewritten for the final state.
+
+## 2026-12-02 17:00 — final report written (md + html); experiments page updated
+
+- `docs/AMCAS_REPORT.md`: problem statement, background, all three pipelines in detail (gem5, DynamoRIO CPU, NVBit + Accel-Sim GPU), validation gates, experiment inventory (per-workload GPU table generated from status files), validation results, characterisation, mappings/policies/proposals for CPU (global XOR bank hash) and GPU (class-aware hybrid interleave), limitations, file index. `docs/AMCAS_REPORT.html` is rendered from it by `docs/build_report_html.py` (mistune, experiments.html's CSS).
+- `docs/experiments.html` (untracked; left untracked) updated: date, nav (GPU proposal, full report), q7_B4P32768 rows switched from the 4-chunk replay to the continuous replay, the per-cell Ramulator/DRAMsim3 tables regenerated from analysis/gpu/latency.md (aliases dropped), fixed-mask table at 35 windows (280 configs: −1.74% mean, 90 slower, worst +5.81%; excluding trainers 256: −1.58%, 77), new "GPU proposal" subsection (fixed configurations, hybrid headline, held-out positions), findings and coverage/gaps refreshed; GitHub links pinned to 440c746e.

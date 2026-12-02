@@ -1,0 +1,979 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMCAS · Final report</title><style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f7f1;color:#192e31;font:16px/1.55 Inter,system-ui,sans-serif}main,nav{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}header{background:#173a3e;color:#fcfaf2;padding:40px 0 32px}header div{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;font-weight:500;line-height:1.12}h1{font-size:clamp(38px,6vw,72px);margin:12px 0}header small{color:#bce2cc}header p{color:#e0e9e5;margin:12px 0 0}nav{display:flex;gap:20px;flex-wrap:wrap;padding-top:16px;padding-bottom:16px;border-bottom:1px solid #b9cbc4}a{color:#146568;text-underline-offset:3px}section{padding:24px 0 22px;border-bottom:1px solid #a7b9b2}h2{font-size:36px;margin:10px 0 16px}h3{font-size:20px;margin:25px 0 8px}p,li{max-width:100ch}p{margin:10px 0 16px}li{margin:.65em 0}.scroll{max-width:100%;overflow:auto;margin:15px 0 20px;border:1px solid #c4d0c9;border-radius:6px;background:white}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.42;font-variant-numeric:tabular-nums}caption{text-align:left;padding:12px 14px;font-weight:650;background:#e1eae3}th,td{padding:9px 13px;text-align:left;border-bottom:1px solid #dce3dd}thead{background:#24494b;color:white}tbody th{font-weight:600}tbody tr:nth-child(even){background:#f4f7f3}details{margin:14px 0;padding:10px 14px;background:#edf1ea;border-radius:5px}summary{cursor:pointer;color:#18565a;font-weight:650}:focus-visible{outline:3px solid #bb6b25;outline-offset:2px}footer{padding:28px 0;color:#496062}@media print{body{background:white}nav{display:none}.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}tr{break-inside:avoid}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; 2 December 2026</small><h1>AMCAS: DRAM address mapping and row-buffer policy for transformer inference</h1><p><strong>Final report, 2 December 2026.</strong> Aditya Samineni (2026701023), Prasanna N R (2024102056).</p></div></header><nav aria-label="Sections"><a href="#1-problem-statement">Problem statement</a><a href="#2-background-what-quot-mapping-quot-and-quot-row-buffer-poli">Background: what &quot;mapping&quot; and &quot;row-buffer policy&quot; mean here</a><a href="#3-pipelines-in-detail">Pipelines in detail</a><a href="#4-experiments-done">Experiments done</a><a href="#5-observations-and-results-validation">Observations and results: validation</a><a href="#6-observations-and-results-characterisation">Observations and results: characterisation</a><a href="#7-observations-and-results-mappings-policies-and-the-proposa">Observations and results: mappings, policies and the proposals</a><a href="#8-limitations">Limitations</a><a href="#9-where-everything-is">Where everything is</a></nav><main>
+<p>This document collects the whole project in one place: the problem, every pipeline in detail, every experiment that was run, and what was observed. All numbers are traceable to generated tables in the repository (sources are listed in section 9). Where a number was later corrected, only the corrected value appears here.</p>
+
+
+<section><h2 id="1-problem-statement">1. Problem statement</h2>
+<blockquote>
+<p><strong>Address-Mapping and Row-Buffer Policy Optimization for Transformer Attention Access Patterns.</strong>
+Attention and MoE (mixture-of-experts) workloads produce access patterns very different from classical HPC (irregular gather over KV-cache, expert-routing indirection). Using DRAMSim/Ramulator, characterize row-buffer hit rates for representative traces and propose an address-interleaving or row-buffer management policy tuned for this access class. <strong>Deliverable:</strong> trace-driven simulation study, proposed mapping policy, hit-rate/latency improvement numbers.</p>
+</blockquote>
+<p>The statement asks for three things, and the report is organised around them:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 1"><table>
+<thead>
+<tr>
+  <th>Asked for</th>
+  <th>Where it is answered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Representative attention and MoE DRAM traces, characterised for row-buffer hit rate with DRAMsim3 and Ramulator</td>
+  <td>Sections 3–6</td>
+</tr>
+<tr>
+  <td>A proposed address-interleaving or row-buffer management policy for this access class</td>
+  <td>Section 7 (one proposal per platform: a bank XOR hash for CPU DDR, a class-aware channel interleave for GPU HBM2)</td>
+</tr>
+<tr>
+  <td>Hit-rate and latency improvement numbers against baselines and existing techniques</td>
+  <td>Section 7, with the caveats in section 8</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The gap we set out to fill</strong> (from the literature survey): prior work on DRAM mapping (bit reversal, Shao and Davis 2005; GF(2) XOR mappings, Rotaru et al. 2026; HSRAI, Yuan 2026) and page policy (HAPPY, Ghasempour et al. 2016) does not study transformer attention and MoE traffic, and the closest LLM memory characterisation (Banasik 2025) stops at the CPU caches. Nobody had measured what LLM inference traffic looks like <em>at the DRAM controller</em> and which mapping and policy suit it.</p>
+
+</section><section><h2 id="2-background-what-quot-mapping-quot-and-quot-row-buffer-poli">2. Background: what &quot;mapping&quot; and &quot;row-buffer policy&quot; mean here</h2>
+<ul>
+<li><strong>Address mapping</strong> decides which channel, bank and row a physical address lands in. The default in both simulators is <em>RoBaRaCoCh</em> (row bits highest, then bank, rank, column, channel lowest), with consecutive 256 B chunks going to consecutive channels on the GPU (256 B channel interleave).</li>
+<li><strong>Interleave granularity</strong> is how many consecutive bytes go to one channel before moving to the next. A coarser interleave (2 KiB) keeps a longer run in one channel; a finer one spreads it.</li>
+<li><strong>XOR hashing</strong> replaces a bank or channel bit by the XOR of itself and some higher (row) bits. It costs a handful of XOR gates and breaks up power-of-two strides that would otherwise hit the same bank or channel.</li>
+<li><strong>Row buffer:</strong> each bank keeps one row open. A <em>hit</em> reads the open row (fast, CL); a <em>miss</em> opens a row in an idle bank (tRCD + CL); a <em>conflict</em> first closes another row (tRP + tRCD + CL).</li>
+<li><strong>Row-buffer (page) policy</strong> decides when to close a row: <em>Open</em> keeps it open until a conflict, <em>ClosedCAP</em> closes after each access, <em>Timeout-N</em> closes after N idle cycles, and <em>HAPPY</em> / <em>Adaptive</em> predict reuse.</li>
+<li><strong>Physical placement</strong> is separate from mapping: how the OS places virtual pages in physical memory (we model packed 4 KiB, randomly placed 4 KiB, and 2 MiB huge pages, &quot;THP&quot;).</li>
+</ul>
+
+</section><section><h2 id="3-pipelines-in-detail">3. Pipelines in detail</h2>
+<p>Every pipeline has the same three stages. The DRAM simulators never see the raw load/store trace: it first goes through a cache model, and only what leaves the last-level cache (misses, write-backs, prefetches) is replayed.</p>
+<pre><code>real llama.cpp inference ──► instruction / memory trace ──► cache model ──► DRAM request stream
+         (output-identity gate)                                                  │
+                                    same stream replayed many times ◄────────────┘
+                                    (mapping × placement × page policy) in Ramulator 2.1 and DRAMsim3
+                                                                                 │
+                                    cycles, row hit/miss/conflict, latency vs the default configuration
+</code></pre>
+<p>There are three capture routes, built in this order: gem5 (small models, the validation reference), DynamoRIO (full-size models on the Xeon CPU), and NVBit + Accel-Sim (full-size models on the V100 GPU).</p>
+<h3 id="3-1-workloads-and-models">3.1 Workloads and models</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 2"><table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Type</th>
+  <th>Format</th>
+  <th>Used on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>stories15M</td>
+  <td>dense, tiny</td>
+  <td>Q8_0</td>
+  <td>gem5, GPU control</td>
+</tr>
+<tr>
+  <td>Qwen2.5-0.5B</td>
+  <td>dense</td>
+  <td>Q4_0</td>
+  <td>gem5, CPU, GPU</td>
+</tr>
+<tr>
+  <td>tinymoe4 (TinyLlama-MoE, 2 experts, top-2)</td>
+  <td>MoE, tiny</td>
+  <td>Q8_0</td>
+  <td>gem5</td>
+</tr>
+<tr>
+  <td>Qwen2.5-7B-Instruct</td>
+  <td>dense, GQA (28 query / 4 KV heads)</td>
+  <td>Q4_K_M</td>
+  <td>CPU, GPU</td>
+</tr>
+<tr>
+  <td>Qwen3-30B-A3B</td>
+  <td>MoE, 128 experts, 8 active per token</td>
+  <td>Q4_K_M</td>
+  <td>CPU, GPU (two V100s)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The engine is llama.cpp throughout. Prompts come from one shared text corpus. Phases covered: single-sequence decode at short (12–30 tokens), 1k, 8k and 32k context; batched decode with 4 or 16 sequences at 512, 8k and 32k each; a prefill graph window (25–30 tokens); and a 32-token micro-batch of a 512-token prefill.</p>
+<h3 id="3-2-gem5-pipeline-small-models-the-validation-reference">3.2 gem5 pipeline (small models; the validation reference)</h3>
+<ol>
+<li><strong>Build.</strong> gem5 26.0 (X86, SE mode) with <code>gem5.fast</code> and tcmalloc; llama.cpp built static, SSE2-only (gem5's X86 model has no AVX and miscomputes SSSE3). Logging inline (SE mode cannot <code>clone()</code> a logger thread); <code>HOME</code> set so glibc NSS works.</li>
+<li><strong>Patches</strong> (<code>patches/apply_patches.py</code>, idempotent): a virtual-address field in gem5's packet trace; llama.cpp wraps each graph compute in <code>m5_work_begin/end</code> and dumps every tensor's address range to <code>amcas_tensors.tsv</code>.</li>
+<li><strong>Simulated machine</strong> (<code>configs/llm_trace.py</code>): one 3 GHz O3 core with a Cascade Lake-sized window (224 ROB), 32 KiB L1s, 1 MiB L2 with a stride prefetcher, a 2 or 22 MiB L3, one DDR4-2400 channel. A <code>CommMonitor</code> between the memory bus and the DRAM controller records exactly what the controller receives: LLC misses, write-backs and prefetches, with physical and virtual address, tick and PC.</li>
+<li><strong>Run.</strong> The prompt is fast-forwarded on an atomic CPU with warm caches; the model switches to O3 at a work-item boundary; phase 0 is the prompt and each later phase one generated token. Long prompts are evaluated natively, saved as a llama.cpp session, and restored inside gem5.</li>
+<li><strong>Decode</strong> (<code>tools/pkt2bin.c</code>): the protobuf trace is hand-parsed into 40-byte records (gem5's Python decoder cannot handle hundreds of millions of records).</li>
+<li><strong>Analysis</strong> (<code>tools/analyze.py</code>): checks trace counts against <code>stats.txt</code>, attributes each access to a tensor by virtual address, and exports DRAMsim3 and Ramulator traces. Only detailed (O3) phases count.</li>
+<li><strong>Replay</strong> (<code>06_dram_sims.sh</code>): DRAMsim3 at trace timestamps (two mappings × open/close page) and Ramulator 2.1 saturated (RoBaRaCoCh / MOP4CLXOR / ChRaBaRoCo × Open / ClosedCAP).</li>
+</ol>
+<h3 id="3-3-cpu-full-scale-pipeline-dynamorio-xeon-ddr4-ddr5">3.3 CPU full-scale pipeline (DynamoRIO, Xeon, DDR4/DDR5)</h3>
+<ol>
+<li><strong>Native run</strong> on node01/node03 (2× Xeon Gold 6226R/6226, AVX-512): llama.cpp <code>build-fast</code> with OpenMP, 4 threads. <code>decode_stamp.so</code> (LD_PRELOAD) logs the wall-clock start and end of each <code>llama_process</code> call. Batched runs use our driver <code>llama-drbatch</code>; single-step capture uses <code>llama-drattr</code>.</li>
+<li><strong>DynamoRIO memtrace</strong> (11.3.0) of the whole run: every load and store with PC and virtual address, converted with <code>drraw2trace -compress gzip</code> (the default zip output fails past ~4 GB per thread).</li>
+<li><strong>Windows.</strong> <code>record_filter -trim_before/after_timestamp</code> cuts the trace into <code>load</code> and <code>stepK</code> windows using the decode_stamp times (DynamoRIO timestamps are µs since 1601). Model loading (~65% of a short run's instructions) is discarded; only step windows are analysed.</li>
+<li><strong>Cache model.</strong> <code>drcachesim</code> on each window from cold: 4 × 32 KiB L1, a shared 22 MiB 11-way LLC (the node's real L3), stride prefetcher on. DRAM reads = LL misses + prefetch misses. A second run without the prefetcher writes the demand-miss address stream.</li>
+<li><strong>Tensor attribution.</strong> Each miss is classed by the tensor address map as expert weights, KV cache, dense weights or activations. (Check: KV appends measure exactly 57,344 B per token for 7B = 28 layers × 2 × 4 heads × 128 × 2 B.)</li>
+<li><strong>Physical placement</strong> (no root access, so modelled): <code>packed</code> (virtual order, untouched pages dropped), <code>4k</code> (shuffled 4 KiB pages), <code>thp</code> (2 MiB pages on random frames).</li>
+<li><strong>Replay.</strong><ul>
+<li>Ramulator 2.1: DDR4 (1 channel; the node's real DDR4-2933 with 6 and 12 channels), DDR5 (16 sub-channels; DDR5-4800 8 channels), and LPDDR5/6, HBM3/4, GDDR6 variants whose bit layouts were derived from Ramulator's source and checked with a probe.</li>
+<li>DRAMsim3 as a cross-check.</li>
+<li><strong>Saturated</strong> replay (issue as fast as the controller accepts; a bandwidth-bound upper bound) and <strong>closed loop</strong> (4 SimpleO3 cores with constant compute gaps, calibrated to native bandwidth: 26.2 GB/s modelled vs 25.7 native for short-context 7B; 8.6–10.8 GB/s for 32k at 4 threads; ~40–46 GB/s at the 24–32-thread plateau), including <code>tools/dramsim3_loop.cc</code> for DRAMsim3 closed loop.</li>
+</ul>
+</li>
+<li><strong>Held-out test.</strong> The XOR searched on decode token 1 is applied to token 2.</li>
+</ol>
+<h3 id="3-4-gpu-pipeline-v100-hbm2-accel-sim-campaign">3.4 GPU pipeline (V100, HBM2): Accel-Sim campaign</h3>
+<p>This is the final, most complete pipeline: 20 workloads, 35 GPU contexts (two-GPU MoE runs have one CUDA context per GPU).</p>
+<p><strong>A. Capture on node04 (2× V100 16 GB)</strong> — <code>capture_array.sh</code> → <code>run_case.py</code></p>
+<ol>
+<li><strong>Case definition</strong> (<code>cases/&lt;case&gt;.json</code>): model, number of sequences and prompt length, decode steps (one skipped, one traced), full GPU offload, flash attention auto.</li>
+<li><strong>Native run</strong> with our driver <code>llama-gpu-batch-v3</code> (<code>gpu_batch_main.cpp</code>): loads the model, prefills all sequences, decodes token by token, and brackets the selected step with <code>cudaProfilerStart/Stop</code> on every GPU (the region of interest). It saves token IDs, step boundaries and the tensor address map. Gate: run completes, every layer offloaded, valid output.</li>
+<li><strong>NVBit capture</strong>: the same binary under the NVBit Accel-Sim tracer (patched for multi-GPU and for the profiler window). For each kernel in the window it writes a full SASS instruction trace — every warp instruction with PC, active mask, register operands, and the address of every active thread for memory instructions — one <code>kernel-N.trace.xz</code> per kernel and one kernel list per CUDA context. <strong>Gate: generated and prompt tokens byte-identical to the native run.</strong></li>
+<li><strong>Hardware reference</strong> (<code>hardware_case.py</code>): the same binary under Nsight Compute, profiling only the same window, collecting <code>dram__bytes_read.sum</code> and <code>dram__bytes_write.sum</code> per kernel. <strong>Gates: kernel count equals the traced count; tokens equal native.</strong> This gives measured DRAM byte counts per kernel (not addresses or order).</li>
+</ol>
+<p><strong>B. Replay on node03</strong> — <code>simulate_case_node03.sh</code> → <code>simulate_case.py</code></p>
+<ol start="5">
+<li><strong>Copy</strong> traces node04 → node03 with rsync; file count and bytes must match exactly.</li>
+<li><strong>Accel-Sim timing simulation</strong>, once per GPU context, with the validated V100 configuration (SM7_QV100: 80 SMs, L1/shared memory, 6 MB L2 in 32 slices, 32 memory channels, FR-FCFS queues of 64). It re-executes every traced warp instruction through the core, L1, L2 and interconnect models, kernel by kernel in launch order (L2 warm across the window's kernels, cold at its start). Our patch (<code>AMCAS_DRAM_EXPORT</code>) writes every L2 → DRAM request: sequence, cycle, partition, address, read/write, bytes and 4-bit sector mask. <strong>Checks:</strong> every kernel launched and completed; the launch UID equals the kernel count; per-channel <code>n_req</code> totals equal the exported packet count.</li>
+<li><strong>Sector export</strong> (<code>export_masked_sectors</code>): each 32–128 B packet is split into 32 B sectors by its mask, giving the request stream <code>masked.dram</code>. <strong>Physical placement:</strong> each 2 MiB virtual page gets a physical frame in first-touch order over the whole stream (<code>packed</code>); <code>thp</code> permutes those frames randomly over 16 GB (seed 1).</li>
+<li><strong>Reconcile</strong> (<code>reconcile_case.py</code>): simulated read and write bytes vs Nsight, per case (<code>validation.json</code>), and per kernel when needed (<code>kernel_read_gap.py</code>).</li>
+<li><strong>Long replays.</strong> q7_B4P32768 (817 kernels, ~2 days) was replayed on node07 from a verified copy (<code>simulate_case_relocated.sh</code>); a 4-way split replay (<code>chunked_replay.py</code>) run as a deadline fallback agreed with the full run to 0.2% in requests and 0.02 in every headline ratio.</li>
+</ol>
+<p><strong>C. Mapping × policy grid</strong> — <code>prepare_policy.py</code> → <code>policy_case.sh</code> → <code>policy_grid.py</code></p>
+<ol start="10">
+<li><strong>Window:</strong> 4,000,000 sectors (128 MB) starting at 30% of each context's stream (2–5% of a 7B/30B decode step).</li>
+<li><strong>Placements:</strong> packed and THP. <strong>Channel interleave:</strong> 256 B and 2 KiB. HBM2 layout: 32 channels, 32 banks (pseudo-channel, bank group, bank), 14 row bits, 5 column bits per 32 B sector.</li>
+<li><strong>Mappings</strong> (each an invertible bit transform; injectivity asserted): <code>identity</code> (RoBaRaCoCh, the default); <code>xor_global</code> (bank bits XOR a searched GF(2) combination of row bits); <code>chan</code> (channel bits XOR hashed row bits); <code>xor_global_chan</code> (both, searched jointly); <code>mop</code>, <code>mopxor</code> (Ramulator MOP4CLXOR, ± bank XOR); <code>chra</code> (ChRaBaRoCo); <code>bitrev</code> (Shao 2005); <code>naive</code> (textbook row-XOR); <code>region</code> (per tensor class, when attribution covers ≥ 50%); <code>expert_hash</code>, <code>expert_lin</code> (MoE windows with expert traffic). In this grid the masks are fitted on the window they are scored on (in-sample, an upper bound).</li>
+<li><strong>Page policies:</strong> Open, ClosedCAP, Timeout 16/64/256, Region, HAPPY (two variants), Adaptive (two settings).</li>
+<li><strong>Ramulator 2.1:</strong> 32 HBM2 controllers (HBM2 2Gb, 1600 Mbps, FR-FCFS, all-bank refresh), fed saturated; records cycles to drain the window and row hit/miss/conflict counts. Asserts: read and write counts equal the trace's; every read is served or forwarded.</li>
+<li><strong>DRAMsim3</strong> (<code>ds3_cross.py</code>) on the same transformed stream with matched timings, reporting measured read latency including queueing.</li>
+</ol>
+<p><strong>D. Tests of the proposal</strong> (after the grids)</p>
+<ol start="16">
+<li><strong>Held-out windows</strong> (<code>holdout.py</code>): masks fitted at 30% applied unchanged at 10% and 70% of the same stream, vs masks refitted there.</li>
+<li><strong>One fixed mask for all workloads</strong> (<code>xworkload.py</code>): masks fitted once on a trainer (q7_32k, q30_32k, or the three 32k windows pooled) applied unchanged to every window — the form a real controller would use.</li>
+<li><strong>Class-aware hybrid interleave</strong> (<code>hybrid.py</code>): the GPU proposal. KV-cache pages (2 MiB frames whose sectors are mostly KV cache) get a 2 KiB channel interleave; all other pages keep 256 B plus the fixed pooled channel hash. Implemented as a page-preserving permutation of address bits 8–15 on KV pages. Run on all 35 windows and, from the full streams, on 44 windows at 10% and 70% of the stream.</li>
+</ol>
+<h3 id="3-5-validation-gates-summarised">3.5 Validation gates, summarised</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 3"><table>
+<thead>
+<tr>
+  <th>Gate</th>
+  <th>gem5</th>
+  <th>CPU (DynamoRIO)</th>
+  <th>GPU (Accel-Sim)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Traced run produces the same text as the untraced run</td>
+  <td>✓ all runs</td>
+  <td>✓ all runs (batched: positional)</td>
+  <td>✓ all 20 workloads (native = capture = hardware tokens)</td>
+</tr>
+<tr>
+  <td>Trace counts equal the simulator's own counters</td>
+  <td>✓ controller counters</td>
+  <td>–</td>
+  <td>✓ per-channel n_req = exported packets</td>
+</tr>
+<tr>
+  <td>DRAM traffic vs an independent reference</td>
+  <td>instructions/token vs native</td>
+  <td>reads/token vs gem5 (0.7%)</td>
+  <td>bytes vs Nsight on real V100 (section 5)</td>
+</tr>
+<tr>
+  <td>Kernel / phase identity</td>
+  <td>✓</td>
+  <td>✓ step windows by timestamp</td>
+  <td>✓ kernel count = Nsight in all 20</td>
+</tr>
+<tr>
+  <td>Every remapping is a bijection</td>
+  <td>✓</td>
+  <td>✓</td>
+  <td>✓ asserted per replay (and page-preserving for the hybrid)</td>
+</tr>
+<tr>
+  <td>Independent scripts reproduce each other</td>
+  <td>–</td>
+  <td>–</td>
+  <td>✓ hybrid vs cross-workload test: 420 of 420 shared cells identical</td>
+</tr>
+</tbody>
+</table></div>
+
+</section><section><h2 id="4-experiments-done">4. Experiments done</h2>
+<h3 id="4-1-gem5-10-runs">4.1 gem5 (10 runs)</h3>
+<p>stories15M at 28/1023/4095 tokens with 2 and 22 MiB LLC and with/without prefetcher; Qwen2.5-0.5B at 24 and 1023 tokens; tinymoe4 short and 1023 tokens. Each replayed in DRAMsim3 (timed) and Ramulator (saturated).</p>
+<h3 id="4-2-cpu-full-scale">4.2 CPU full scale</h3>
+<ul>
+<li><strong>Workloads:</strong> 0.5B / 7B / 30B-A3B decode at short, 1k, 8k and 32k; 7B and 30B prefill (30 tokens) and 512-token micro-batch; batch 4 × 8k, 4 × 32k, 16 × 512 (7B) and 4 × 512, 16 × 512 (30B); a held-out second token; a 4-consecutive-token MoE run.</li>
+<li><strong>Replays:</strong> saturated Ramulator on DDR4 1-channel and DDR5 16 sub-channel for every workload (THP, packed, 4 KiB placements); whole-token replays on DDR5-4800 8 channels; the real node's DDR4-2933 6/12 channels; LPDDR5/6, HBM3/4, GDDR6 sensitivity; closed loop at four operating points; DRAMsim3 saturated and closed loop.</li>
+<li><strong>Mappings and policies:</strong> the same families as the GPU grid (section 3.4 step 12), plus fixed matrices transferred between models (<code>T7</code>, <code>T30</code>, <code>pool</code>), a placement sweep from random to fully contiguous 2 MiB pages, and Open / ClosedCAP / Timeout / Region / HAPPY policies (150 non-Open cells).</li>
+</ul>
+<h3 id="4-3-gpu-campaign-v100-accel-sim-all-20-planned-workloads">4.3 GPU campaign (V100, Accel-Sim) — all 20 planned workloads</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 4"><table>
+<thead>
+<tr>
+  <th>workload</th>
+  <th>class</th>
+  <th>model · GPUs</th>
+  <th>sequences × prompt tokens</th>
+  <th>phase</th>
+  <th>kernels (sim = Nsight)</th>
+  <th>reads sim vs hw</th>
+  <th>writes sim vs hw</th>
+  <th>default row hit</th>
+  <th>best per-window (in-sample)</th>
+  <th>proposal (hybrid + chan + T256)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>q7_1k</td>
+  <td>dense short</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>1 × 961</td>
+  <td>decode</td>
+  <td>538</td>
+  <td>-0.1%</td>
+  <td>-22.4%</td>
+  <td>0.818</td>
+  <td>0.936</td>
+  <td>0.958</td>
+</tr>
+<tr>
+  <td>q7_8k</td>
+  <td>dense short</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>1 × 7,365</td>
+  <td>decode</td>
+  <td>538</td>
+  <td>-0.0%</td>
+  <td>-16.2%</td>
+  <td>0.816</td>
+  <td>0.932</td>
+  <td>0.950</td>
+</tr>
+<tr>
+  <td>q05_short</td>
+  <td>dense short</td>
+  <td>Qwen2.5-0.5B · 1× V100</td>
+  <td>1 × 12</td>
+  <td>decode</td>
+  <td>462</td>
+  <td>-0.0%</td>
+  <td>-55.8%</td>
+  <td>0.930</td>
+  <td>0.935</td>
+  <td>1.037</td>
+</tr>
+<tr>
+  <td>q7_32k</td>
+  <td>dense 32k</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>1 × 31,004</td>
+  <td>decode</td>
+  <td>538</td>
+  <td>-15.5%</td>
+  <td>-16.7%</td>
+  <td>0.883</td>
+  <td>0.602</td>
+  <td>0.608</td>
+</tr>
+<tr>
+  <td>q7_32k_t2</td>
+  <td>dense 32k (2nd token)</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>1 × 31,004</td>
+  <td>decode</td>
+  <td>538</td>
+  <td>-15.6%</td>
+  <td>-16.6%</td>
+  <td>0.883</td>
+  <td>0.610</td>
+  <td>0.616</td>
+</tr>
+<tr>
+  <td>q05_32k</td>
+  <td>dense 32k</td>
+  <td>Qwen2.5-0.5B · 1× V100</td>
+  <td>1 × 31,004</td>
+  <td>decode</td>
+  <td>462</td>
+  <td>-1.6%</td>
+  <td>-35.7%</td>
+  <td>0.886</td>
+  <td>0.993</td>
+  <td>1.375</td>
+</tr>
+<tr>
+  <td>q7_B16P512</td>
+  <td>dense batched</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>16 × 512</td>
+  <td>batched decode</td>
+  <td>957</td>
+  <td>-2.5%</td>
+  <td>-1.6%</td>
+  <td>0.741</td>
+  <td>0.833</td>
+  <td>0.878</td>
+</tr>
+<tr>
+  <td>q7_B4P8192</td>
+  <td>dense batched</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>4 × 8,192</td>
+  <td>batched decode</td>
+  <td>817</td>
+  <td>-8.9%</td>
+  <td>-5.3%</td>
+  <td>0.916</td>
+  <td>0.662</td>
+  <td>0.601</td>
+</tr>
+<tr>
+  <td>q7_B4P32768</td>
+  <td>dense batched</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>4 × 32,768</td>
+  <td>batched decode</td>
+  <td>817</td>
+  <td>-30.0%</td>
+  <td>-5.7%</td>
+  <td>0.858</td>
+  <td>0.530</td>
+  <td>0.529</td>
+</tr>
+<tr>
+  <td>q7_pf32</td>
+  <td>dense prefill</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>1 × 25</td>
+  <td>prefill window</td>
+  <td>896</td>
+  <td>-1.3%</td>
+  <td>-2.7%</td>
+  <td>0.716</td>
+  <td>0.921</td>
+  <td>0.953</td>
+</tr>
+<tr>
+  <td>q7_ub32</td>
+  <td>dense prefill (micro-batch)</td>
+  <td>Qwen2.5-7B · 1× V100</td>
+  <td>1 × 512</td>
+  <td>prefill window</td>
+  <td>896</td>
+  <td>-1.2%</td>
+  <td>-5.0%</td>
+  <td>0.721</td>
+  <td>0.935</td>
+  <td>0.942</td>
+</tr>
+<tr>
+  <td>q30_short</td>
+  <td>MoE decode</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>1 × 12</td>
+  <td>decode</td>
+  <td>1110</td>
+  <td>-0.0%</td>
+  <td>-24.9%</td>
+  <td>0.883 / 0.882</td>
+  <td>0.970 / 0.971</td>
+  <td>0.983 / 0.987</td>
+</tr>
+<tr>
+  <td>q30_1k</td>
+  <td>MoE decode</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>1 × 961</td>
+  <td>decode</td>
+  <td>1110</td>
+  <td>-0.0%</td>
+  <td>-15.2%</td>
+  <td>0.883 / 0.885</td>
+  <td>0.970 / 0.971</td>
+  <td>0.981 / 0.981</td>
+</tr>
+<tr>
+  <td>q30_32k</td>
+  <td>MoE decode</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>1 × 30,994</td>
+  <td>decode</td>
+  <td>1110</td>
+  <td>+0.1%</td>
+  <td>-9.2%</td>
+  <td>0.907 / 0.895</td>
+  <td>0.933 / 0.976</td>
+  <td>0.889 / 0.936</td>
+</tr>
+<tr>
+  <td>q30_n4</td>
+  <td>MoE decode (4 steps)</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>1 × 12</td>
+  <td>decode</td>
+  <td>4440</td>
+  <td>-0.0%</td>
+  <td>-24.7%</td>
+  <td>0.891 / 0.884</td>
+  <td>0.975 / 0.977</td>
+  <td>0.987 / 0.996</td>
+</tr>
+<tr>
+  <td>q30_B4P512</td>
+  <td>MoE batched</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>4 × 512</td>
+  <td>batched decode</td>
+  <td>1301</td>
+  <td>-0.1%</td>
+  <td>-8.0%</td>
+  <td>0.819 / 0.835</td>
+  <td>0.934 / 0.935</td>
+  <td>0.961 / 0.949</td>
+</tr>
+<tr>
+  <td>q30_B16P512</td>
+  <td>MoE batched</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>16 × 512</td>
+  <td>batched decode</td>
+  <td>1781</td>
+  <td>-2.8%</td>
+  <td>-5.1%</td>
+  <td>0.775 / 0.835</td>
+  <td>0.914 / 0.963</td>
+  <td>0.914 / 0.994</td>
+</tr>
+<tr>
+  <td>q30_B4P8192</td>
+  <td>MoE batched</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>4 × 8,192</td>
+  <td>batched decode</td>
+  <td>1301</td>
+  <td>-0.0%</td>
+  <td>-8.1%</td>
+  <td>0.850 / 0.859</td>
+  <td>0.954 / 0.980</td>
+  <td>0.918 / 0.958</td>
+</tr>
+<tr>
+  <td>q30_B4P32768</td>
+  <td>MoE batched</td>
+  <td>Qwen3-30B-A3B · 2× V100 (44/49 layers)</td>
+  <td>4 × 32,768</td>
+  <td>batched decode</td>
+  <td>1178</td>
+  <td>+0.1%</td>
+  <td>-8.0%</td>
+  <td>0.875 / 0.879</td>
+  <td>0.954 / 0.881</td>
+  <td>0.922 / 0.927</td>
+</tr>
+<tr>
+  <td>q30_pf32</td>
+  <td>MoE prefill</td>
+  <td>Qwen3-30B-A3B · 2× V100</td>
+  <td>1 × 25</td>
+  <td>prefill window</td>
+  <td>1678</td>
+  <td>-0.4%</td>
+  <td>-4.2%</td>
+  <td>0.806 / 0.826</td>
+  <td>0.873 / 0.940</td>
+  <td>0.889 / 0.969</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two values separated by &quot;/&quot; are the two GPUs (CUDA contexts) of a MoE run. Ratios are DRAM cycles divided by the default configuration's (identity, 256 B interleave, Open) on the same window; below 1 is better. The 20 workloads give 29 GPU windows; six gem5-matched small-model controls (stories15M and Qwen 0.5B, captured on the V100 like the rest) bring the total to 35.</p>
+<p><strong>Replay counts (GPU):</strong> 15,284 Ramulator grid replays and 3,064 DRAMsim3 replays over 35 windows; 1,296 held-out-window replays (18 contexts); 3,640 cross-workload fixed-mask replays; 700 hybrid replays plus 440 at held-out positions.</p>
+
+</section><section><h2 id="5-observations-and-results-validation">5. Observations and results: validation</h2>
+<ol>
+<li><strong>gem5:</strong> generated text matches native in all 10 runs; per-phase trace counts equal the controller's counters; instructions per token match native (stories15M 1024: 147.8M vs 148.2M; Qwen 1024: 3,799M vs 3,801M; tinymoe4: 6,354M vs 6,353M).</li>
+<li><strong>CPU DynamoRIO vs gem5:</strong> DRAM reads per token on Qwen 0.5B agree within <strong>0.7%</strong>.</li>
+<li><strong>GPU, earlier NVBit-filter route:</strong> an L2 model indexed by plain modulo overcounted 32k reads by 32%; an XOR-hashed set index matched Nsight (7B short 4.39 vs 4.39 GB, 8k 4.82 vs 4.81, 32k 7.32 vs 7.40). This route was superseded by the Accel-Sim campaign.</li>
+<li><strong>GPU Accel-Sim campaign vs Nsight on the real V100</strong> (all 20 workloads): kernel counts equal in every case; native, capture and hardware tokens identical in every case. DRAM reads within 0–3% in 16 of 20 workloads (every MoE case −2.8% to +0.1%). Writes are under-counted 1.6–56%, but writes are &lt; 2% of decode traffic.</li>
+<li><strong>The one systematic gap is in flash attention's KV reads</strong> and grows with KV size: −8.9% (7B, 4 × 8k), −15.5% (7B, 32k), −30.0% (7B, 4 × 32k). Per-kernel comparison puts it entirely in <code>flash_attn_ext_vec</code> (q7_32k: 3,125 MB on hardware vs 1,963 MB simulated; every other kernel within 0.2–0.5%). The V100 re-fetches KV after its 6 MB L2 evicts it (query heads sharing a KV head), about 1.6× per token; Accel-Sim reads it about once. The CPU study saw the same 1.6–1.9× KV amplification with a 22 MB LLC. So the GPU simulation <strong>under-represents</strong> KV traffic; the KV-related gains reported below are, if anything, conservative.</li>
+</ol>
+
+</section><section><h2 id="6-observations-and-results-characterisation">6. Observations and results: characterisation</h2>
+<h3 id="6-1-what-reaches-dram">6.1 What reaches DRAM</h3>
+<ul>
+<li><strong>Decode is a sweep over the weights.</strong> At short context each token reads about the whole model once: 4.40 GB for 7B (94% of the file), 0.35 GB for 0.5B, 1.94 GB for 30B-A3B (only 8 of 128 experts per layer). The LLC gives no reuse.</li>
+<li><strong>KV becomes most of the traffic at long context:</strong> 61% of 7B reads at 32k on the CPU. 7B at 32k reads 9.8–11.5 GB per token (1.6–1.9× weights plus one KV pass); 30B at 32k 14.3 GB.</li>
+<li><strong>Batching:</strong> dense 7B traffic per sequence falls 14× at batch 16; the MoE only 3.2×, because the experts touched per layer grow 8 → 23 → 57 at batch 1/4/16.</li>
+<li><strong>On the GPU,</strong> the KV share of a 4M-sector window ranges from ~0 (prefill, short decode) to 54% (7B 32k), 73% (30B 32k) and 99.7% (7B 4 × 32k), and KV and weights never share a 2 MiB page.</li>
+<li><strong>gem5's tinymoe4 has no routing behaviour</strong> (2 experts, both used every token); real routing was studied on Qwen3-30B-A3B.</li>
+</ul>
+<h3 id="6-2-row-buffer-behaviour-on-the-cpu-ddr4-ddr5">6.2 Row-buffer behaviour on the CPU (DDR4/DDR5)</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 5"><table>
+<thead>
+<tr>
+  <th>Stream</th>
+  <th>Row hit, default mapping, open page</th>
+  <th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Weights, any context</td>
+  <td>0.96–0.98</td>
+  <td>near-sequential sweep</td>
+</tr>
+<tr>
+  <td>7B 32k, 2 MiB pages</td>
+  <td>0.85 (DDR5), 0.86 (DDR4 1 ch)</td>
+  <td>KV head buffers collide in banks</td>
+</tr>
+<tr>
+  <td>30B 32k, 2 MiB pages</td>
+  <td>0.80</td>
+  <td>same, larger KV share</td>
+</tr>
+<tr>
+  <td>7B batch 4 × 32k, 2 MiB pages</td>
+  <td>0.71 (DDR4)</td>
+  <td>same</td>
+</tr>
+<tr>
+  <td>4 KiB pages</td>
+  <td>0.53–0.75</td>
+  <td>pages scattered; no bank hash can help</td>
+</tr>
+<tr>
+  <td>Close page, any</td>
+  <td>0.15–0.25 lower</td>
+  <td>rows closed before reuse</td>
+</tr>
+</tbody>
+</table></div>
+<p>Per data class (2 MiB pages): weights 0.98, KV 0.72–0.81, activations 0.74.</p>
+<p><strong>Cause.</strong> Inside a 2 MiB page physical offset equals virtual offset. llama.cpp stores each KV head's K and V at power-of-two strides, so different heads share bank bits and differ only in row bits: they conflict in the same banks. This is a layout property, not fragmentation (random and contiguous 2 MiB placements give the same conflicts).</p>
+<h3 id="6-3-row-buffer-behaviour-on-the-gpu-hbm2-v100">6.3 Row-buffer behaviour on the GPU (HBM2, V100)</h3>
+<p>Default configuration, packed placement (<code>analysis/gpu/proposal.md</code> section 1):</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 6"><table>
+<thead>
+<tr>
+  <th>class</th>
+  <th>windows</th>
+  <th>row hit</th>
+  <th>modelled read latency (cycles)</th>
+  <th>2 KiB interleave alone</th>
+  <th>close page</th>
+  <th>best per window (upper bound)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>dense short</td>
+  <td>3</td>
+  <td>0.855</td>
+  <td>15.2</td>
+  <td>1.113</td>
+  <td>1.197</td>
+  <td>0.934</td>
+</tr>
+<tr>
+  <td>dense 32k</td>
+  <td>3</td>
+  <td>0.884</td>
+  <td>14.5</td>
+  <td>0.857</td>
+  <td>1.259</td>
+  <td>0.715</td>
+</tr>
+<tr>
+  <td>dense batched</td>
+  <td>3</td>
+  <td>0.838</td>
+  <td>15.5</td>
+  <td>0.689</td>
+  <td>1.235</td>
+  <td>0.664</td>
+</tr>
+<tr>
+  <td>dense prefill</td>
+  <td>2</td>
+  <td>0.718</td>
+  <td>18.4</td>
+  <td>1.009</td>
+  <td>1.063</td>
+  <td>0.928</td>
+</tr>
+<tr>
+  <td>MoE decode</td>
+  <td>8</td>
+  <td>0.889</td>
+  <td>14.4</td>
+  <td>1.100</td>
+  <td>1.255</td>
+  <td>0.968</td>
+</tr>
+<tr>
+  <td>MoE batched</td>
+  <td>8</td>
+  <td>0.841</td>
+  <td>15.5</td>
+  <td>1.073</td>
+  <td>1.215</td>
+  <td>0.939</td>
+</tr>
+<tr>
+  <td>MoE prefill</td>
+  <td>2</td>
+  <td>0.816</td>
+  <td>16.1</td>
+  <td>1.131</td>
+  <td>1.201</td>
+  <td>0.906</td>
+</tr>
+<tr>
+  <td>gem5-matched small models</td>
+  <td>6</td>
+  <td>0.913</td>
+  <td>13.8</td>
+  <td>1.401</td>
+  <td>1.417</td>
+  <td>0.949</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Observations.</strong></p>
+<ol>
+<li><strong>GPU row hit is already 0.72–0.91, and row hit is not the GPU bottleneck.</strong> About 70 SMs read different rows at once; a single SM's weight stream hits 0.87, merged 0.76. A static bank hash does nothing on the V100 (<code>xor_global</code> with Open page ≈ 1.00 of default). (Single-SM vs merged hit rates are from the earlier NVBit-filter route, <code>ANALYSIS_FULLSCALE.md</code> section 7.)</li>
+<li><strong>The lever on HBM2 is channel parallelism.</strong> With 256 B interleave, a KV stream concentrates on few channels; spreading it (coarser 2 KiB interleave, or a channel hash) cuts cycles by up to half on KV-heavy windows while <em>lowering</em> the row-hit rate (q7_32k: 0.883 → 0.835 with the proposal, cycles −39%).</li>
+<li><strong>Gains concentrate where KV streaming dominates:</strong> dense 32k and batched decode (best 0.53–0.72), MoE long context (0.88–0.98); short decode, prefill and MoE weight streaming gain 3–10%.</li>
+<li><strong>2 KiB interleave is not a general fix:</strong> neutral to 40% worse on the non-KV classes.</li>
+<li><strong>Single-window numbers depend on where the window sits.</strong> 2 KiB alone on q7_B4P32768: 0.540 at 30% of the stream, 0.686 at 70%, 1.199 at 10%. The traffic mix changes along the stream.</li>
+</ol>
+
+</section><section><h2 id="7-observations-and-results-mappings-policies-and-the-proposa">7. Observations and results: mappings, policies and the proposals</h2>
+<h3 id="7-1-page-policy-both-platforms">7.1 Page policy (both platforms)</h3>
+<ul>
+<li><strong>CPU:</strong> across 150 non-Open cells the best is 0.968 of Open (HAPPY, one closed-loop cell); nothing else beats 0.976. ClosedCAP costs 12–38% saturated. Timeout is worst in closed loop.</li>
+<li><strong>GPU:</strong> close page loses in every window (1.06–1.42). A 256-cycle row timeout alone gains about 1% (0.989 geomean over 35 windows). HAPPY, Adaptive and Region never change the picture.</li>
+<li><strong>Verdict:</strong> for LLM inference traffic the mapping, not the page policy, matters. <strong>Keep open page</strong> (with a long timeout on the GPU).</li>
+</ul>
+<h3 id="7-2-cpu-proposal-one-global-xor-bank-hash">7.2 CPU proposal: one global XOR bank hash</h3>
+<p>Each bank-index bit is XORed with a few row bits, using one matrix searched offline once. Cost: 5–6 two-input XOR gates typical (at most 13), at most 2 logic levels; a programmable version is ~144 register bits and ~800 gate equivalents (<code>docs/xor_hardware_cost.md</code>).</p>
+<p><strong>Results (2 MiB pages):</strong></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 7"><table>
+<thead>
+<tr>
+  <th>Test</th>
+  <th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>7B 32k, DDR5 16 sub-ch, saturated, Open / ClosedCAP</td>
+  <td><strong>−16.7% / −29.1% cycles; row hit 0.847 → 0.951; read latency 249 → 199 cycles</strong></td>
+</tr>
+<tr>
+  <td>Same, whole token (179M reads), DDR5-4800 8 ch</td>
+  <td>−14.7% / −27.7%</td>
+</tr>
+<tr>
+  <td>Qwen3-30B-A3B 32k, DDR5</td>
+  <td><strong>−22.4% / −34.4%; row hit 0.801 → 0.953; latency 297 → 220</strong></td>
+</tr>
+<tr>
+  <td>Qwen 0.5B 32k, DDR5</td>
+  <td>−11.7% / −18.5%</td>
+</tr>
+<tr>
+  <td>Held-out token (fitted on token 1, tested on token 2)</td>
+  <td>0.844 / 0.712 vs 0.840 / 0.698 refitted</td>
+</tr>
+<tr>
+  <td>One fixed matrix across models and contexts</td>
+  <td>within 1.1 pt (Open) / 3.2 pt (ClosedCAP) of a self-searched one</td>
+</tr>
+<tr>
+  <td>Placement sweep (random → contiguous 2 MiB)</td>
+  <td>never hurts (all ratios ≤ 0.874)</td>
+</tr>
+<tr>
+  <td>Closed loop, ~19 GB/s demand (memory-bound)</td>
+  <td>−16.4% cycles, −21% latency</td>
+</tr>
+<tr>
+  <td>Real node DDR4-2933, 6 ch</td>
+  <td>−9.9% saturated, −4.6% fast core, −1.2% plateau</td>
+</tr>
+<tr>
+  <td>DRAMsim3 (same streams)</td>
+  <td>same direction; −2.7% (6 ch) / −6.6% (12 ch) saturated; closed loop −4.3% / −9.2% vs Ramulator −4.6% / −7.2%</td>
+</tr>
+<tr>
+  <td>LPDDR5/6, HBM3/4, GDDR6 (7B 32k, saturated Open)</td>
+  <td>−24% to −55%; the gain grows with smaller rows and more, narrower channels</td>
+</tr>
+<tr>
+  <td>8k context / 1k / prefill</td>
+  <td>−6.6% / −1.7% / &lt; 2% (DDR5)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>What it means for token time.</strong> Native 7B 32k decode runs at ~10 GB/s with 4 threads (compute-bound: ~0% saving), ~32 GB/s with 16 threads (≈ −7% token time from the closed-loop model) and plateaus at ~43 GB/s (1–2%). The DRAM-side gains turn into token time only where decode is memory-bound.</p>
+<p><strong>CPU negative results:</strong> per-region XOR equals the global XOR within 0.5–2% (not worth a tag table); expert-aware mapping within 1% of default; bit reversal up to 2.4× slower; the channel hash helps only saturated; MOP4CLXOR wins only in saturated DDR4 (by 5–25%) and loses in closed loop (+4% to +38%).</p>
+<h3 id="7-3-gpu-proposal-class-aware-hybrid-channel-interleave">7.3 GPU proposal: class-aware hybrid channel interleave</h3>
+<p><strong>Definition.</strong> The KV-cache allocator marks its 2 MiB pages. The memory controller uses a <strong>2 KiB channel interleave for marked (KV) pages</strong> and <strong>256 B interleave plus one fixed channel-XOR hash for all other pages</strong>, with <strong>Open page and a 256-cycle row timeout</strong>. Hardware cost: one page-attribute bit, a mux on the channel-select bits, and a few XOR gates. The closest precedent is FACIL (HPCA 2025, per-huge-page mapping). Nothing is fitted on the window being scored.</p>
+<p><strong>Why a hybrid.</strong> Neither single configuration works everywhere: 2 KiB interleave is the big win for KV streaming but hurts weight streaming, and the channel hash helps a little everywhere. The hybrid gives each traffic class the interleave that suits it.</p>
+<p><strong>Results — one fixed configuration on all 35 windows</strong> (packed; THP within 0.015):</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 8"><table>
+<thead>
+<tr>
+  <th>configuration</th>
+  <th>dense 32k</th>
+  <th>dense batched</th>
+  <th>MoE decode</th>
+  <th>MoE batched</th>
+  <th>MoE prefill</th>
+  <th>small models</th>
+  <th>all (geomean)</th>
+  <th>worst window</th>
+  <th>windows worse than default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Timeout256 only</td>
+  <td>0.996</td>
+  <td>0.988</td>
+  <td>0.993</td>
+  <td>0.985</td>
+  <td>0.973</td>
+  <td>0.998</td>
+  <td>0.989</td>
+  <td>1.015</td>
+  <td>2 of 35</td>
+</tr>
+<tr>
+  <td>channel hash (one pooled mask) + T256</td>
+  <td>0.820</td>
+  <td>0.839</td>
+  <td>0.991</td>
+  <td>0.981</td>
+  <td>0.926</td>
+  <td>0.997</td>
+  <td>0.953</td>
+  <td>1.053</td>
+  <td>8 of 35</td>
+</tr>
+<tr>
+  <td>2 KiB interleave everywhere + T256</td>
+  <td>0.833</td>
+  <td>0.672</td>
+  <td>1.084</td>
+  <td>1.045</td>
+  <td>1.083</td>
+  <td>1.401</td>
+  <td>1.048</td>
+  <td>1.629</td>
+  <td>23 of 35</td>
+</tr>
+<tr>
+  <td><strong>hybrid (proposal)</strong></td>
+  <td><strong>0.802</strong></td>
+  <td><strong>0.654</strong></td>
+  <td><strong>0.967</strong></td>
+  <td><strong>0.943</strong></td>
+  <td><strong>0.928</strong></td>
+  <td>1.003</td>
+  <td><strong>0.918</strong></td>
+  <td>1.375</td>
+  <td>5 of 35</td>
+</tr>
+<tr>
+  <td>size-gated hybrid (see below)</td>
+  <td>0.723</td>
+  <td>0.654</td>
+  <td>0.967</td>
+  <td>0.943</td>
+  <td>0.928</td>
+  <td>0.997</td>
+  <td><strong>0.909</strong></td>
+  <td>1.025</td>
+  <td>4 of 35</td>
+</tr>
+<tr>
+  <td>per-window refit ceiling (in-sample, XOR family)</td>
+  <td>0.722</td>
+  <td>0.668</td>
+  <td>0.971</td>
+  <td>0.941</td>
+  <td>0.909</td>
+  <td>0.987</td>
+  <td>0.906</td>
+  <td>1.000</td>
+  <td>0 of 35</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Headline numbers</strong> (hybrid vs default, DRAM cycles to serve the window = service time per request):</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 9"><table>
+<thead>
+<tr>
+  <th>workload</th>
+  <th>cycles</th>
+  <th>row hit</th>
+  <th>note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>7B, 4 × 32k batched decode</td>
+  <td><strong>−47%</strong> (0.529)</td>
+  <td>0.858 → 0.774</td>
+  <td></td>
+</tr>
+<tr>
+  <td>7B, 4 × 8k batched decode</td>
+  <td><strong>−40%</strong> (0.601)</td>
+  <td>0.916 → 0.847</td>
+  <td>beats the in-sample ceiling (0.662)</td>
+</tr>
+<tr>
+  <td>7B, 32k decode</td>
+  <td><strong>−39%</strong> (0.608)</td>
+  <td>0.883 → 0.835</td>
+  <td></td>
+</tr>
+<tr>
+  <td>30B MoE, 32k decode</td>
+  <td>−11% / −6%</td>
+  <td></td>
+  <td>per GPU</td>
+</tr>
+<tr>
+  <td>30B MoE, 4 × 32k</td>
+  <td>−8% / −7%</td>
+  <td></td>
+  <td>per GPU</td>
+</tr>
+<tr>
+  <td>30B MoE, prefill</td>
+  <td>−11% / −3%</td>
+  <td></td>
+  <td>per GPU</td>
+</tr>
+<tr>
+  <td>30B MoE, short decode</td>
+  <td>−1% to −2%</td>
+  <td></td>
+  <td></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>It is robust to window position.</strong> On 44 windows at 10% and 70% of the stream (22 contexts), the hybrid averages <strong>0.887</strong>, identical to its 0.887 on the 30% windows of the same contexts; 2 KiB everywhere averages 0.971 there with a worst window of 1.260. The hybrid's worst held-out window (1.045, q30_n4 at 70%) has no KV traffic, so the cost there is the channel hash's.</p>
+<p><strong>Masks transfer.</strong> Masks fitted at 30% are at most 0.035 worse than masks refitted at 10% or 70% (18 contexts, 36 windows; mean 0.005). One pooled channel mask applied to every workload keeps almost all of the refit gain on the workloads that benefit.</p>
+<p><strong>Known failure and the size gate.</strong> On Qwen 0.5B at 32k the hybrid is 37% <em>slower</em> (1.375). That model's K row is 256 B per token per layer (7B and 30B: 1 KiB; stories15M: 576 B), so a 2 KiB channel unit holds 8 consecutive tokens instead of 2. A gate that applies 2 KiB only when the K row is ≥ 1 KiB fixes it (0.909 overall, worst 1.025; on the 27 Qwen 7B/30B windows 0.883 and never worse than default). <strong>The gate was chosen after seeing this case</strong>, so it is a hypothesis supported by one counterexample, not a validated rule.</p>
+<p><strong>Latency.</strong> DRAMsim3 agrees on direction (2 KiB on q7_32k: 0.48 of default cycles; MoE short decode 1.03–1.06; small models 1.12–1.25), but its measured read latency <em>rises</em> where cycles fall (q7_32k 74.5 → 93.2 cycles), because in a saturated replay per-request latency mostly reflects queue depth. Ramulator's modelled row latency also rises slightly (hit rate falls). <strong>The improvement claimed is DRAM service time (cycles per request), not per-access latency.</strong></p>
+<h3 id="7-4-simulator-agreement-gpu">7.4 Simulator agreement (GPU)</h3>
+<p>DRAMsim3 and Ramulator agree on ranking for identity, channel hash and interleave. They disagree on <code>mop</code> / <code>mopxor</code>: DRAMsim3 models 64 independent pseudo-channels each with its own command bus, while real HBM2 pseudo-channels share their channel's command bus (diagnosed with a queue-depth test that refuted the first hypothesis and a pseudo-channel command-bus test that confirmed this one). DRAMsim3's mop/mopxor rankings are therefore not quoted.</p>
+<h3 id="7-5-summary-of-the-proposals">7.5 Summary of the proposals</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 10"><table>
+<thead>
+<tr>
+  <th>Platform</th>
+  <th>Proposal</th>
+  <th>Gain where it matters</th>
+  <th>Never-worse check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>CPU (DDR4/DDR5, 2 MiB pages)</td>
+  <td>One global XOR bank hash, open page</td>
+  <td>7B 32k −16.7% (Open) / −29.1% (ClosedCAP) saturated; −16.4% memory-bound closed loop; 30B 32k −22.4%; row hit 0.85 → 0.95</td>
+  <td>never worse across placements, models and contexts</td>
+</tr>
+<tr>
+  <td>GPU (HBM2)</td>
+  <td>KV pages at 2 KiB interleave, other pages 256 B + channel XOR hash, open page + 256-cycle timeout</td>
+  <td>7B long-context / batched −39% to −47%; MoE long-context −6% to −11%; geomean over 35 windows −8.2%</td>
+  <td>5 of 35 windows worse (one by 37%: the small-KV model), fixed by a post-hoc size gate</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Common thread.</strong> In both platforms the problem is the KV cache's power-of-two layout meeting a mapping designed for sequential streams. On DDR it collides in banks (fixed by a bank hash, row hit rises); on HBM2 it collides in channels (fixed by giving KV pages a coarser, channel-spreading interleave, row hit falls). Weights and MoE expert streams are already well served by the defaults.</p>
+
+</section><section><h2 id="8-limitations">8. Limitations</h2>
+<ol>
+<li><strong>DRAM-side metric.</strong> Saturated open-loop replay measures how fast DRAM serves a fixed request stream. On the GPU, stalls do not feed back into request timing, so &quot;−39% cycles&quot; is DRAM service time for the window, not token latency. (The CPU closed-loop model covers this for the CPU proposal; an end-to-end GPU number needs the mapping inside Accel-Sim's own DRAM model.)</li>
+<li><strong>GPU KV re-reads are under-counted</strong> (−8.9% to −30.0% reads in KV-heavy cases), which makes KV-page gains conservative.</li>
+<li><strong>Window coverage.</strong> One 128 MB window per GPU context (2–5% of a decode step) for the grid, plus held-out windows at 10% and 70% for 18 contexts (mask transfer) and 22 contexts (hybrid). Quote held-out ranges alongside the 30% numbers.</li>
+<li><strong>Latency.</strong> Ramulator latency is modelled from hit/miss/conflict counts without queueing; DRAMsim3's measured latency is dominated by queueing in saturated replay.</li>
+<li><strong>Paged attention is not represented.</strong> llama.cpp stores KV contiguously per sequence, so the irregular block gather of vLLM-style paged attention is not in the traces.</li>
+<li><strong>Deviations.</strong> q30_B4P32768 ran with 44 of 49 layers on the GPUs (layers 0–4 on the CPU, absent from its trace). The GPU size gate is post hoc. GPU writes are under-counted (&lt; 2% of decode traffic).</li>
+<li><strong>Physical placement and vendor hashes are modelled.</strong> Reading real physical addresses needs root, and Intel/NVIDIA don't document their address hashes.</li>
+</ol>
+
+</section><section><h2 id="9-where-everything-is">9. Where everything is</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 11"><table>
+<thead>
+<tr>
+  <th>What</th>
+  <th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Running log of every job, decision and correction</td>
+  <td><code>context.md</code></td>
+</tr>
+<tr>
+  <td>GPU pipeline walkthrough and final audit</td>
+  <td><code>PIPELINE_WALKTHROUGH.md</code></td>
+</tr>
+<tr>
+  <td>GPU characterisation, fixed configurations, hybrid, held-out windows, measured latency</td>
+  <td><code>analysis/gpu/proposal.md</code> (generated by <code>trace-pipeline/gpu/gpu_proposal_report.py</code>)</td>
+</tr>
+<tr>
+  <td>Every GPU grid cell, both simulators</td>
+  <td><code>analysis/gpu/latency.md</code>, <code>latency.csv</code> (generated by <code>trace-pipeline/gpu/gpu_latency_report.py</code>)</td>
+</tr>
+<tr>
+  <td>CPU full-scale analysis</td>
+  <td><code>ANALYSIS_FULLSCALE.md</code>, <code>analysis/fullscale/headline.md</code>, <code>tables.md</code></td>
+</tr>
+<tr>
+  <td>gem5-era analysis</td>
+  <td><code>ANALYSIS.md</code>, <code>analysis/tables.md</code></td>
+</tr>
+<tr>
+  <td>Hardware cost of the XOR hashes</td>
+  <td><code>docs/xor_hardware_cost.md</code></td>
+</tr>
+<tr>
+  <td>Related work (2023–2026)</td>
+  <td><code>related_work_2023_2026.md</code></td>
+</tr>
+<tr>
+  <td>Experiment tables page</td>
+  <td><code>docs/experiments.html</code></td>
+</tr>
+<tr>
+  <td>Raw GPU results</td>
+  <td><code>cluster-data/results/gpu/campaign_20261120/</code> (runs, holdout, xworkload, hybrid); raw traces in GitHub releases</td>
+</tr>
+<tr>
+  <td>GPU campaign scripts</td>
+  <td><code>trace-pipeline/gpu/campaign_20261120/</code></td>
+</tr>
+</tbody>
+</table></div>
+</section></main><footer><div style="max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)">Generated from <code>docs/AMCAS_REPORT.md</code> by <code>docs/build_report_html.py</code>. Companion pages: <a href="experiments.html">experiment tables</a>.</div></footer></body></html>
