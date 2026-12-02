@@ -1,0 +1,25 @@
+==========================================
+SLURM_JOB_ID = 145650
+SLURM_NODELIST = node07
+SLURM_JOB_GPUS = 
+==========================================
+  [global] n=4,000,000 cost 371886 -> 312861; bank bit ^= {0: ['row0', 'row5'], 1: ['row1', 'row7'], 2: ['row0', 'row7'], 3: ['row6', 'row2'], 4: []}
+  [channel] channel hash cost 376582 -> 300556; chan bit ^= {0: ['row0', 'row1'], 1: ['row0'], 2: ['row1'], 3: ['row0', 'row2'], 4: ['row2']}
+  [joint] channel hash cost 317557 -> 298027; chan bit ^= {0: ['row0', 'row1', 'row5'], 1: ['row0', 'row4'], 2: ['row0', 'row6'], 3: [], 4: []}
+  [global] n=4,000,000 cost 466601 -> 447646; bank bit ^= {0: ['row3', 'row8'], 1: ['row0', 'row7'], 2: ['row7'], 3: ['row3'], 4: ['row8']}
+  [channel] channel hash cost 497925 -> 353218; chan bit ^= {0: ['row0', 'row1', 'row7'], 1: ['row2', 'row0'], 2: ['row4', 'row8'], 3: ['row0'], 4: ['row3']}
+  [joint] channel hash cost 478970 -> 358226; chan bit ^= {0: ['row0', 'row6'], 1: ['row2', 'row5'], 2: ['row5', 'row1'], 3: [], 4: ['row7']}
+  [global] n=4,000,000 cost 318182 -> 309668; bank bit ^= {0: ['row6'], 1: ['row4'], 2: ['row0'], 3: [], 4: []}
+  [channel] channel hash cost 333884 -> 288704; chan bit ^= {0: ['row0', 'row1'], 1: ['row1', 'row5'], 2: ['row4', 'row2', 'row3'], 3: ['row0', 'row4', 'row7'], 4: ['row6']}
+  [joint] channel hash cost 325370 -> 288194; chan bit ^= {0: ['row0', 'row1', 'row6'], 1: ['row1', 'row8'], 2: ['row2', 'row5'], 3: ['row6', 'row8'], 4: ['row8', 'row7']}
+Traceback (most recent call last):
+  File "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/holdout.py", line 97, in <module>
+    main()
+  File "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/holdout.py", line 86, in main
+    p = work / f's{s8}_w{k}_{name}.trc'; G.write_trace(p, st, dest)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/adityaseshasai.s/amcas-pro/gpu/gpu_replay.py", line 49, in write_trace
+    with open(path, "w") as f:
+         ^^^^^^^^^^^^^^^
+OSError: [Errno 122] Disk quota exceeded
+slurmstepd: error: *** JOB 145650 ON node07 CANCELLED AT 2026-12-02T14:14:58 ***

@@ -1,0 +1,25 @@
+==========================================
+SLURM_JOB_ID = 145648
+SLURM_NODELIST = node03
+SLURM_JOB_GPUS = 
+==========================================
+  [global] n=4,000,000 cost 346978 -> 306131; bank bit ^= {0: ['row0', 'row9', 'row6'], 1: ['row1'], 2: ['row6'], 3: ['row3', 'row9'], 4: ['row0', 'row7']}
+  [channel] channel hash cost 362944 -> 282580; chan bit ^= {0: ['row0', 'row1'], 1: ['row0', 'row5'], 2: ['row1', 'row2'], 3: ['row0', 'row2'], 4: ['row1']}
+  [joint] channel hash cost 322097 -> 280243; chan bit ^= {0: ['row0', 'row1'], 1: ['row0', 'row5'], 2: ['row5'], 3: ['row3', 'row6', 'row4'], 4: ['row4']}
+  [global] n=4,000,000 cost 293190 -> 280032; bank bit ^= {0: ['row0', 'row1'], 1: ['row0', 'row2', 'row3'], 2: ['row0'], 3: ['row4', 'row6', 'row5'], 4: []}
+  [channel] channel hash cost 309522 -> 269129; chan bit ^= {0: ['row0'], 1: ['row0'], 2: ['row4'], 3: ['row6'], 4: []}
+  [joint] channel hash cost 296364 -> 267374; chan bit ^= {0: ['row0'], 1: ['row0'], 2: ['row1', 'row4'], 3: [], 4: ['row3']}
+  [global] n=4,000,000 cost 264238 -> 252962; bank bit ^= {0: ['row0', 'row1', 'row3'], 1: ['row1', 'row4'], 2: [], 3: [], 4: []}
+  [channel] channel hash cost 274618 -> 232280; chan bit ^= {0: ['row0', 'row1'], 1: ['row1'], 2: ['row0'], 3: ['row0'], 4: ['row5']}
+  [joint] channel hash cost 263342 -> 232709; chan bit ^= {0: ['row0'], 1: ['row1'], 2: ['row2'], 3: ['row0'], 4: []}
+Traceback (most recent call last):
+  File "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/holdout.py", line 97, in <module>
+    main()
+  File "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/holdout.py", line 86, in main
+    p = work / f's{s8}_w{k}_{name}.trc'; G.write_trace(p, st, dest)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/adityaseshasai.s/amcas-pro/gpu/gpu_replay.py", line 49, in write_trace
+    with open(path, "w") as f:
+         ^^^^^^^^^^^^^^^
+OSError: [Errno 122] Disk quota exceeded
+slurmstepd: error: *** JOB 145648 ON node03 CANCELLED AT 2026-12-02T14:14:58 ***

@@ -1,0 +1,25 @@
+==========================================
+SLURM_JOB_ID = 145649
+SLURM_NODELIST = node03
+SLURM_JOB_GPUS = 
+==========================================
+  [global] n=4,000,000 cost 413244 -> 413244; bank bit ^= {0: [], 1: [], 2: [], 3: [], 4: []}
+  [channel] channel hash cost 415472 -> 411183; chan bit ^= {0: [], 1: ['row0'], 2: ['row8'], 3: ['row9'], 4: []}
+  [joint] channel hash cost 415472 -> 411183; chan bit ^= {0: [], 1: ['row0'], 2: ['row8'], 3: ['row9'], 4: []}
+  [global] n=4,000,000 cost 465176 -> 445704; bank bit ^= {0: ['row0'], 1: ['row7', 'row9'], 2: [], 3: ['row0'], 4: []}
+  [channel] channel hash cost 470432 -> 456474; chan bit ^= {0: ['row0', 'row7', 'row9'], 1: [], 2: ['row1'], 3: ['row0'], 4: []}
+  [joint] channel hash cost 450960 -> 441564; chan bit ^= {0: ['row4', 'row11'], 1: [], 2: ['row7', 'row0', 'row9'], 3: ['row0'], 4: []}
+  [global] n=4,000,000 cost 454844 -> 453863; bank bit ^= {0: [], 1: ['row12'], 2: [], 3: [], 4: []}
+  [channel] channel hash cost 458922 -> 453683; chan bit ^= {0: ['row0'], 1: [], 2: [], 3: [], 4: []}
+  [joint] channel hash cost 457941 -> 452730; chan bit ^= {0: ['row0'], 1: [], 2: [], 3: [], 4: []}
+Traceback (most recent call last):
+  File "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/holdout.py", line 97, in <module>
+    main()
+  File "/home/adityaseshasai.s/amcas-pro/results/gpu/campaign_20261120/holdout.py", line 86, in main
+    p = work / f's{s8}_w{k}_{name}.trc'; G.write_trace(p, st, dest)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/adityaseshasai.s/amcas-pro/gpu/gpu_replay.py", line 49, in write_trace
+    with open(path, "w") as f:
+         ^^^^^^^^^^^^^^^
+OSError: [Errno 122] Disk quota exceeded
+slurmstepd: error: *** JOB 145649 ON node03 CANCELLED AT 2026-12-02T14:14:58 ***

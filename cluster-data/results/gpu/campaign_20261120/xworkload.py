@@ -47,7 +47,8 @@ def load(key, placement):
 def main():
     out, work = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); work.mkdir(parents=True, exist_ok=True)
     procs = int(sys.argv[3]) if len(sys.argv) > 3 else 6
-    windows = sorted(str(d.relative_to(I)) for d in I.glob('*/ctx_*') if (d / 'window.dram.packed').is_file())
+    # alias cases (q7_B4P32768_c4 split replay, q7_B4P32768_p520 provisional window) duplicate q7_B4P32768
+    windows = sorted(str(d.relative_to(I)) for d in I.glob('*/ctx_*') if (d / 'window.dram.packed').is_file() and not d.parent.name.endswith(('_c4', '_p520')))
     if SMOKE: windows = windows[:2]
     res = json.load(open(out)) if out.is_file() else []
     done = {(r['eval'], r['placement'], r['channel_interleave_bytes']) for r in res}
