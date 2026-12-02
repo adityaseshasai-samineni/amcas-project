@@ -50,6 +50,8 @@ def spearman(a, b):
 rows, summary = [], []
 for grid in sorted(glob.glob(f"{ROOT}/*/ctx_*/policy_grid")):
     case = grid.split("/")[-3]
+    if case.endswith(("_c4", "_p520")):  # aliases of q7_B4P32768 (split replay, provisional window)
+        continue
     # Two-GPU cases have one CUDA context (one grid) per device: label each by its context id.
     if len(glob.glob(f"{ROOT}/{case}/ctx_*/policy_grid/results.json")) > 1:
         case += "/" + grid.split("/")[-2][-4:]
