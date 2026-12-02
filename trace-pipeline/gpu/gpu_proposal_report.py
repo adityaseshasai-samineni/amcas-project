@@ -178,6 +178,63 @@ if xw:
             L.append(f"| {c} | {k[0]} | {f3(b['row_hit_rate'])} / {f1(lat(b))} | {cell(('identity', 2048, 'Timeout256'))} | "
                      f"{cell(('chan_pooled', 256, 'Timeout256'))} | {f3(orc)} |")
 
+# ---------------------------------------------------------------- 2b. class-aware hybrid (hybrid.py)
+hp = f"{ROOT}/hybrid/results.json"
+hy = [x for x in json.load(open(hp)) if not x["case"].endswith(ALIAS)] if os.path.exists(hp) else []
+if hy:
+    H = defaultdict(dict); hmulti = defaultdict(set); meta = {}
+    for x in hy: hmulti[x["case"]].add(x["eval"])
+    for x in hy:
+        w = label(x["case"], x["eval"].split("/")[1], len(hmulti[x["case"]]) > 1)
+        H[(w, x["case"], x["placement"])][(x["mapping"], x["policy"])] = x; meta[w] = x
+    HC = [("default: identity 256 B + Open", "identity", "Open"), ("identity 256 B + Timeout256", "identity", "Timeout256"),
+          ("chan pooled 256 B + Timeout256", "chan_pooled", "Timeout256"), ("identity 2 KiB everywhere + Timeout256", "identity_2k", "Timeout256"),
+          ("**hybrid: KV pages 2 KiB, rest 256 B + Open**", "hyb_kv2k", "Open"), ("**hybrid: KV pages 2 KiB, rest 256 B + Timeout256**", "hyb_kv2k", "Timeout256"),
+          ("**hybrid + chan: KV pages 2 KiB, rest chan pooled 256 B + Timeout256**", "hyb_kv2k_chan", "Timeout256")]
+    # consistency: hybrid.py's identity / identity_2k / chan_pooled must reproduce xworkload.py's cells exactly
+    chk = []
+    if xw:
+        for (w, case, pl), R in H.items():
+            for k in W:
+                if k[0] == w and k[2] == pl:
+                    for hm, xm, il in (("identity", "identity", 256), ("identity_2k", "identity", 2048), ("chan_pooled", "chan_pooled", 256)):
+                        for pol in ("Open", "Timeout256"):
+                            if (hm, pol) in R and (xm, il, pol) in W[k]:
+                                chk.append(R[(hm, pol)]["cycles"] == W[k][(xm, il, pol)]["cycles"])
+    L += ["", "## 2b. Class-aware hybrid interleave (the proposal)", "",
+          "KV-cache pages (2 MiB physical frames whose sectors are mostly KV cache, from tensor attribution) get a 2 KiB channel "
+          "interleave; every other page keeps 256 B, optionally with the fixed pooled channel-XOR mask. Implemented as a page-preserving "
+          "permutation of address bits 8-15 on KV pages (`hybrid.py`); in hardware a per-page interleave attribute set by the KV-cache "
+          "allocator. Nothing is fitted on the evaluated window. "
+          + (f"Consistency check against `xworkload.py`: {sum(chk)} of {len(chk)} shared cells give identical cycles." if chk else ""), ""]
+    for pl in ("packed", "thp"):
+        keys = sorted(k for k in H if k[2] == pl)
+        if not keys: continue
+        present = [c for c in CLASS_ORDER if any(cls(k[1]) == c for k in keys)]
+        L += [f"### {pl} placement ({len(keys)} windows)", "",
+              "| configuration | " + " | ".join(present) + " | all (geomean) | worst window | windows worse than default by >0.5% |",
+              "|---|" + "---|" * (len(present) + 3)]
+        for name, m, pol in HC:
+            ratios = {k: H[k][(m, pol)]["cycles"] / H[k][("identity", "Open")]["cycles"] for k in keys if (m, pol) in H[k] and ("identity", "Open") in H[k]}
+            if not ratios: continue
+            per = [f3(gm([v for k, v in ratios.items() if cls(k[1]) == c])) for c in present]
+            wk = max(ratios, key=ratios.get); bad = sum(v > 1.005 for v in ratios.values())
+            L.append(f"| {name} | " + " | ".join(per) + f" | **{f3(gm(list(ratios.values())))}** | {f3(ratios[wk])} ({wk[0]}) | {bad} of {len(ratios)} |")
+        L.append("")
+    L += ["### Per-window detail (packed): KV share, default, hybrid + chan (Timeout256), 2 KiB everywhere, chan only", "",
+          "| class | window | KV share of sectors | default hit / lat | hybrid+chan T256: ratio / hit / lat | 2 KiB everywhere T256 | chan pooled 256 B T256 |",
+          "|---|---|---|---|---|---|---|"]
+    for c in CLASS_ORDER:
+        for k in sorted(k for k in H if k[2] == "packed"):
+            if cls(k[1]) != c: continue
+            R = H[k]; b = R.get(("identity", "Open"))
+            if not b: continue
+            rr = lambda m, pol="Timeout256": f3(R[(m, pol)]["cycles"] / b["cycles"]) if (m, pol) in R else "—"
+            hcx = R.get(("hyb_kv2k_chan", "Timeout256"))
+            L.append(f"| {c} | {k[0]} | {f3(b['kv_sector_share'])} | {f3(b['row_hit_rate'])} / {f1(lat(b))} | "
+                     + (f"{f3(hcx['cycles'] / b['cycles'])} / {f3(hcx['row_hit_rate'])} / {f1(lat(hcx))}" if hcx else "—")
+                     + f" | {rr('identity_2k')} | {rr('chan_pooled')} |")
+
 # ---------------------------------------------------------------- 3. held-out windows
 hs = sorted(glob.glob(f"{ROOT}/holdout/*.json"))
 if hs:
