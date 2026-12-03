@@ -1,0 +1,11 @@
+<section id="apxheatgpum" class="mist heatsec" data-transition="magic">
+<p class="eyebrow">APPENDIX B5 · GPU RESULTS HEATMAP</p>
+<h2 class="atitle">GPU, MoE: each setting on each window</h2>
+<div class="heatgrid">
+<img class="heatimg rise" style="--i:0" src="/_blob/3ec64c1f101b000b26b168d99c8b207a" alt="Heatmap of DRAM cycles relative to the default for GPU mappings, interleaves, page policies and fixed configurations across 18 MoE windows on HBM2">
+<div>
+<div class="rise" style="--i:1"><p class="mkey">Two GPUs per run</p><p class="mnote">Qwen3-30B-A3B spans both V100s; a and b are the two GPUs.</p></div>
+<div class="rise" style="--i:2"><p class="mkey">Little to gain</p><p class="mnote">Expert weight streams are already well served. Hybrid <b>0.95</b> here; best <b>0.89</b> (30B 32k, prefill).</p></div>
+<div class="rise" style="--i:3"><p class="mkey">2 KiB everywhere hurts</p><p class="mnote"><b>1.07</b> on MoE. The hybrid applies it to KV pages only.</p></div>
+<div class="rise" style="--i:4"><p class="mkey">Page policy</p><p class="mnote">Closed page <b>1.23</b>, HAPPY counter <b>1.39</b>. THP and packed placement: identical (1.00).</p></div>
+</div></div><aside>The other half of the GPU heatmap: the 18 MoE windows, nine Qwen3-30B-A3B runs on two GPUs each, labelled a and b in CUDA-context order, the same order as the slash-separated pairs in the report. Here almost every row is close to 1.00, because MoE decode is dominated by expert weight streams that the default mapping already serves well. The hybrid averages 0.95 on these windows, with its best cells at 0.89 on 30B 32k and 30B prefill, both on GPU a. Interleaving everything at 2 KiB is 7 percent worse on MoE, which is why the hybrid applies 2 KiB to KV pages only. The page-policy rows repeat the CPU story: close page and the HAPPY counter lose, Timeout 256 gains about 1 percent. THP and packed placement give identical cycles.</aside></section>

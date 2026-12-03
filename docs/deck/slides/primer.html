@@ -1,6 +1,6 @@
 <section id="primer" data-transition="magic">
-<p class="eyebrow">02 · BACKGROUND IN ONE SLIDE</p>
-<h2 class="title">Primer: how a memory address reaches DRAM</h2>
+<p class="eyebrow">02 · BACKGROUND</p>
+<h2 class="title">How a memory address reaches DRAM</h2>
 <div class="pgrid">
 <div>
 <p class="pstep rise" style="--i:0">1 · The mapping splits each address into fields</p>
@@ -12,7 +12,7 @@
 <div class="seg col"><p class="segt dk">Column</p></div>
 <div class="seg chan"><p class="segt">Channel</p></div>
 </div>
-<p class="pcap">Default RoBaRaCoCh, high bits to low. Channel and rank pick the memory module, bank group and bank the bank, row and column the cell. An XOR hash mixes row bits into the bank or channel bits.</p>
+<p class="pcap">Default RoBaRaCoCh, high bits to low.&nbsp;<br>Channel and rank pick the memory module,&nbsp;<br>bank group and bank pick the bank,&nbsp;<br>row and column pick the cell.&nbsp;<br>An XOR hash mixes row bits into the bank or channel bits.</p>
 <p class="pstep rise" style="--i:2">2 · Each field picks a place in the memory</p>
 <div class="chanframe rise" style="--i:3">
 <p class="chanlab">Channel · 32 on the V100, up to 16 in our DDR setups</p>
@@ -31,7 +31,7 @@
 <div class="ocard rise" style="--i:6"><div class="otop"><p class="oname">Row miss</p><div class="segs"><div class="tseg rcd"><p class="tsegt dk">tRCD</p></div><div class="tseg cl"><p class="tsegt">CL</p></div></div><p class="ocyc">24</p></div><p class="odesc">The bank is idle: open the row, then read.</p></div>
 <div class="ocard rise" style="--i:7"><div class="otop"><p class="oname">Conflict</p><div class="segs"><div class="tseg rp"><p class="tsegt">tRP</p></div><div class="tseg rcd"><p class="tsegt dk">tRCD</p></div><div class="tseg cl"><p class="tsegt">CL</p></div></div><p class="ocyc">36</p></div><p class="odesc">Another row is open: close it, open ours, read.</p></div>
 <p class="pstep rise" style="--i:8; margin-top:8px">4 · The two knobs we tune</p>
-<p class="kdef rise" style="--i:9"><b>Address mapping:</b> which bits choose channel and bank, and how many bytes go to one channel before the next (256 B or 2 KiB interleave).</p>
+<p class="kdef rise" style="--i:9"><b>Address mapping:</b> which bits choose channel and bank, and how many bytes go to one channel before the next (256B or 2 KiB interleave).</p>
 <p class="kdef rise" style="--i:10"><b>Page policy:</b> when to close an open row. Open leaves it, Closed shuts it after each access, Timeout after N idle cycles.</p>
 </div>
 </div>

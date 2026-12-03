@@ -329,6 +329,22 @@ DRAMsim3 and Ramulator agree on ranking for identity, channel hash and interleav
 
 **Common thread.** In both platforms the problem is the KV cache's power-of-two layout meeting a mapping designed for sequential streams. On DDR it collides in banks (fixed by a bank hash, row hit rises); on HBM2 it collides in channels (fixed by giving KV pages a coarser, channel-spreading interleave, row hit falls). Weights and MoE expert streams are already well served by the defaults.
 
+### 7.6 Everything we varied, at a glance (heatmaps)
+
+Each heatmap puts one varied setting per row and one workload per column. The cell is DRAM cycles divided by the default configuration on the same workload (CPU: RoBaRaCoCh, Open page; GPU: RoBaRaCoCh, 256 B interleave, Open page). Below 1 (teal) is faster, above 1 (rust) is slower, and the colour saturates at 0.5 and 2. One setting changes per row; the others stay at the default. The last column is the geometric mean, and the proposal row is outlined. The script is `docs/appendix/heatmap.py`; the CPU data is `cluster-data/results/fullscale/grid/*/replay.json` (2 MiB pages, 4M-read window) and the GPU data is the campaign's per-window grids plus `hybrid/results.json` (packed placement, 4M-sector window).
+
+![CPU, DDR5-4800 16 sub-channels: what we varied vs DRAM cycles](appendix/heatmap_cpu_ddr5.png)
+
+![CPU, DDR4-2933 6 channels: what we varied vs DRAM cycles](appendix/heatmap_cpu_ddr4.png)
+
+![GPU, V100 HBM2: what we varied vs DRAM cycles](appendix/heatmap_gpu.png)
+
+**How to read them.**
+- **Rows that are rust everywhere** are settings that never help: close page (geomean 1.24–1.29 on the CPU, 1.25 on the GPU), the HAPPY counter predictor (1.20–1.35), ChRaBaRoCo (1.29–1.35 CPU, 7.05 GPU) and bit reversal (1.08–1.19 CPU, 6.50 GPU). Timeout 256, HAPPY and Adaptive sit at 0.99–1.03.
+- **Columns that turn teal** are the KV-heavy workloads (7B and 30B at 32k, batched 4 × 8k and 4 × 32k). Weight-streaming columns (short decode, prefill) stay near 1.00 whatever the row.
+- **CPU:** the XOR bank hash is 0.94 overall and 0.76–0.92 on the 32k columns. In this saturated replay the channel hashes (DDR5, 0.86–0.87) and MOP4CL(XOR) (DDR4, 0.76) look better still, but in the closed-loop model the channel hashes stop helping and MOP4CLXOR loses (§7.2), so the bank hash is the proposal. Expert-aware maps are 1.00 on every MoE column.
+- **GPU:** 2 KiB interleave alone is 0.54–0.69 on the 7B KV columns but up to 1.6 on 0.5B at 32k and the small-model controls. The hybrid keeps the gains and drops most of the losses (0.92 overall). The size gate removes the one large loss (0.5B 32k: 1.37 → 1.01; 0.91 overall). THP and packed placement give the same cycles on the GPU (1.00).
+
 ---
 
 ## 8. Limitations

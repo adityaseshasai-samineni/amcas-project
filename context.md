@@ -2252,3 +2252,12 @@ Sizes/times (sacct, status files, du on node03): GPU NVBit traces 0.12–68 GB (
 ## 2026-12-03 18:20 — Thank-you slide; deck source and experiments page committed
 
 Deck: slide 9 "thanks" (after Conclusions, before the appendix): split vertically, "Thank you / Questions welcome" left, three future directions right: (1) DDR4/DDR5 traces with a DIMM interposer, (2) HAL drivers, (3) capture the real memory requests instead of modelling placement and mapping. The deck is now shared publicly by the user. Snapshot of the deck source (version 1796302089-bc2f, including the user's own page edits) committed to `docs/deck/` with a README mapping the `/_blob/` image ids to `docs/appendix/*.png`. `docs/experiments.html` (linked from the report and appendices) is now tracked. Still untracked on purpose: `cluster-data/release/` (local download of release traces), `outputs/`, the claude-desktop .deb.
+
+## 2026-12-03 21:00 — Results heatmaps (report §7.6, appendices A.8/B.8, deck A4/A5/B4/B5)
+
+- `docs/appendix/heatmap.py` draws "what we varied vs result": rows = one setting changed at a time (mappings, interleave, page policies, fixed configurations, placement), columns = workloads/windows, cell = DRAM cycles ÷ default on the same workload, geomean column, proposal row outlined. Diverging teal (faster) / rust (slower), log scale clipped at 0.5–2.
+  - CPU: `cluster-data/results/fullscale/grid/*/replay.json`, 19 workloads, THP, DDR5 x16 and DDR4 d4r6 (two figures). Baseline identity+Open of the same trace/DRAM/placement.
+  - GPU: per-window `policy_grid/results.json` (packed, 35 windows, aliases _c4/_p520 excluded) + `hybrid/results.json` (fixed configs, size gate from capture.tensors.tsv K row). MoE GPUs labelled a/b in CUDA-context order (matches the report's "/" order; checked on q30_32k, q30_pf32, q30_B16P512).
+  - Outputs: heatmap_cpu_ddr5/ddr4/gpu.png (report + appendices) and slide_heatmap_cpu_ddr5/ddr4/gpu_dense/gpu_moe.png (no title, larger type; GPU split dense+controls / MoE so numbers stay legible).
+- Report §7.6 added with a reading; numbers in it were checked against the images (e.g. GPU hybrid 0.92, gated 0.91, CPU XOR bank 0.94 on both DRAMs; saturated replay favours channel hashes and MOP4CL(XOR), which the closed loop does not).
+- Deck: slides apxheatcpu5, apxheatcpu4 (after apxcputerm) and apxheatgpud, apxheatgpum (after apxgputerm), CSS `heatsec/heatgrid/heatimg`. Published as 1796311463-75cc over the user's page-saved 1796311012-968b; docs/deck synced.

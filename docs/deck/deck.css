@@ -265,3 +265,7 @@ section.dark { background: #173A3E; color: #E8F1EC; }
 .addr6 .seg.chan { width: 140px; }
 .addr6 .seg { border-right: 2px solid #F5F6F1; box-sizing: border-box; }
 .addr6 .seg:last-child { border-right: none; }
+/* appendix: results heatmaps */
+section.heatsec { padding: 64px 96px; }
+.heatgrid { display: grid; grid-template-columns: auto 1fr; gap: 44px; align-items: start; }
+.heatimg { display: block; height: 820px; width: auto; background: #FFFFFF; border: 2px solid #DCE5DE; }

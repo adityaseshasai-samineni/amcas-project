@@ -1,0 +1,11 @@
+<section id="apxheatcpu4" class="mist heatsec" data-transition="magic">
+<p class="eyebrow">APPENDIX A5 · CPU RESULTS HEATMAP</p>
+<h2 class="atitle">CPU, DDR4 (the real node): each setting on each workload</h2>
+<div class="heatgrid">
+<img class="heatimg rise" style="--i:0" src="/_blob/0d3fd3c7d6b4de695acb0555ba1ba787" alt="Heatmap of DRAM cycles relative to the default for 20 CPU mappings and page policies across 19 workloads on DDR4">
+<div>
+<div class="rise" style="--i:1"><p class="mkey">Same layout, DDR4-2933</p><p class="mnote">6 channels, the memory of the real node. Cell = DRAM cycles ÷ default.</p></div>
+<div class="rise" style="--i:2"><p class="mkey">MOP4CL</p><p class="mnote">Wins this saturated replay (<b>0.76</b>) but loses <b>4–38%</b> in the closed loop.</p></div>
+<div class="rise" style="--i:3"><p class="mkey">XOR bank hash</p><p class="mnote"><b>0.94</b> overall, <b>0.81–0.92</b> on the KV-heavy columns, and never worse than 1.03.</p></div>
+<div class="rise" style="--i:4"><p class="mkey">Page policy</p><p class="mnote">Closed page <b>1.24</b>, HAPPY counter <b>1.20</b>. Open stays best.</p></div>
+</div></div><aside>The same heatmap on DDR4-2933 with 6 channels, the memory the real node has. The picture is the same in shape but milder, because DDR4 has fewer, wider channels. The one row that looks different is MOP4CL and MOP4CLXOR, which win by about a quarter in this saturated replay. In the closed-loop model, where the cores wait for memory, MOP4CLXOR loses by 4 to 38 percent, so it is not a proposal. The XOR bank hash is 0.94 overall, 0.81 to 0.92 on the KV-heavy columns, and at worst 1.03 on one prefill column. Close page costs 24 percent on average. Two per-region XOR cells, 7B 16 by 512 and 30B 4 steps, were not run and show as dashes.</aside></section>

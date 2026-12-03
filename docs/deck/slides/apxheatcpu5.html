@@ -1,0 +1,11 @@
+<section id="apxheatcpu5" class="mist heatsec" data-transition="magic">
+<p class="eyebrow">APPENDIX A4 · CPU RESULTS HEATMAP</p>
+<h2 class="atitle">CPU, DDR5: each setting on each workload</h2>
+<div class="heatgrid">
+<img class="heatimg rise" style="--i:0" src="/_blob/8b70ab466dcb649873161d898fab814e" alt="Heatmap of DRAM cycles relative to the default for 20 CPU mappings and page policies across 19 workloads on DDR5">
+<div>
+<div class="rise" style="--i:1"><p class="mkey">How to read it</p><p class="mnote">Cell = DRAM cycles ÷ default on that workload. <b>Teal is faster, rust slower.</b> Each row changes one setting.</p></div>
+<div class="rise" style="--i:2"><p class="mkey">Where it moves</p><p class="mnote">Only the KV-heavy columns: 32k and long batched decode. Short decode and prefill stay near 1.00.</p></div>
+<div class="rise" style="--i:3"><p class="mkey">Mapping</p><p class="mnote">XOR bank hash <b>0.94</b> overall, <b>0.76</b> on 30B 32k. Channel hashes look better (0.86) only in saturated replay.</p></div>
+<div class="rise" style="--i:4"><p class="mkey">Page policy</p><p class="mnote">Nothing beats Open. Closed page <b>1.29</b>; Timeout 256, HAPPY and Adaptive about 1.00.</p></div>
+</div></div><aside>Every CPU replay on DDR5-4800 with 16 sub-channels and 2 MiB pages, in one picture. Rows are what we varied, one setting at a time: eleven mappings under Open page, nine page policies under the default mapping, and packed placement instead of 2 MiB pages. Columns are the 19 CPU workloads, grouped by class, and the last column is the geometric mean. Each cell is DRAM cycles for a 4-million-read window divided by the default, RoBaRaCoCh with Open page, on the same workload. The colour does all the work: rows that are rust everywhere, close page, the HAPPY counter, ChRaBaRoCo, never help. Columns that turn teal are the KV-heavy ones. The XOR bank hash, outlined, is 0.94 overall and 0.76 to 0.88 on the 32k columns. The channel hashes look even better here, but this is saturated replay; in the closed-loop model they stop helping, which is why the bank hash is the proposal. Expert-aware maps are exactly 1.00. Grey dashes mean not applicable: the expert maps need an MoE model.</aside></section>
