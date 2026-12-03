@@ -2278,3 +2278,7 @@ User asked to remove from slide 6 (experiment settings) everything not run acros
 - Caption/bar: "RUN IN FULL: 19 CPU + 20 GPU WORKLOADS → 28,168 DRAM REPLAYS" = GPU grid 12,960 + CPU grid 9,020 + GPU fixed-config tests 3,596 (3,016 xworkload + 580 hybrid, all 29 windows) + DRAMsim3 2,592.
 - Known gaps noted in the slide notes: per-region map missing on DDR4 for q05_short, q30_n4, q30_pf32, q7_B16P512 (one placement each); expert maps missing on GPU window q30_B4P32768/1d30.
 - Not changed: the GPU slide (20,884 replays incl. held-out), problem slide (20,000+), results slide (held-out token, closed loop, whole token, held-out windows) still cite partial experiments. Published 1796319399-c352.
+
+## 2026-12-03 23:30 — Settings slide: unique counts
+
+Row counts on slide 6 now count unique items, not variants: page policies 6 (Open, Closed, Timeout, Region, HAPPY, Adaptive; 10 grid policies with variants, listed in the notes); address mappings 9 (8 schemes on both platforms, the same chips on both sides: XOR bank, XOR channel, naive XOR, MOP4CL ± XOR, ChRaBaRoCo, bit reversal, region, expert; plus the GPU hybrid); channel interleave split out as its own GPU-only row (256 B, 2 KiB). The bottom bar was already updated in 1796319399-c352 (28,168). Published 1796319648-0c43.
