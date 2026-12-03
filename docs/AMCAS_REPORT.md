@@ -99,7 +99,7 @@ The engine is llama.cpp throughout. Prompts come from one shared text corpus. Ph
 
 ### 3.4 GPU pipeline (V100, HBM2): Accel-Sim campaign
 
-This is the final, most complete pipeline: 20 workloads, 35 GPU contexts (two-GPU MoE runs have one CUDA context per GPU).
+This is the final, most complete pipeline: 20 workloads giving 29 GPU contexts (two-GPU MoE runs have one CUDA context per GPU), plus 6 gem5-matched small-model control captures, for 35 GPU windows in all.
 
 **A. Capture on node04 (2× V100 16 GB)** — `capture_array.sh` → `run_case.py`
 
@@ -118,7 +118,7 @@ This is the final, most complete pipeline: 20 workloads, 35 GPU contexts (two-GP
 
 **C. Mapping × policy grid** — `prepare_policy.py` → `policy_case.sh` → `policy_grid.py`
 
-10. **Window:** 4,000,000 sectors (128 MB) starting at 30% of each context's stream (2–5% of a 7B/30B decode step).
+10. **Window:** 4,000,000 sectors (128 MB) starting at 30% of each context's stream: 0.7–13% of one 7B/30B context's decode-step stream (0.7% for 7B 4 × 32k, about 13% for each GPU of 30B short decode). Three stories15M control streams are shorter than 4M sectors (0.50M, 3.12M, 3.84M) and are replayed whole.
 11. **Placements:** packed and THP. **Channel interleave:** 256 B and 2 KiB. HBM2 layout: 32 channels, 32 banks (pseudo-channel, bank group, bank), 14 row bits, 5 column bits per 32 B sector.
 12. **Mappings** (each an invertible bit transform; injectivity asserted): `identity` (RoBaRaCoCh, the default); `xor_global` (bank bits XOR a searched GF(2) combination of row bits); `chan` (channel bits XOR hashed row bits); `xor_global_chan` (both, searched jointly); `mop`, `mopxor` (Ramulator MOP4CLXOR, ± bank XOR); `chra` (ChRaBaRoCo); `bitrev` (Shao 2005); `naive` (textbook row-XOR); `region` (per tensor class, when attribution covers ≥ 50%); `expert_hash`, `expert_lin` (MoE windows with expert traffic). In this grid the masks are fitted on the window they are scored on (in-sample, an upper bound).
 13. **Page policies:** Open, ClosedCAP, Timeout 16/64/256, Region, HAPPY (two variants), Adaptive (two settings).
@@ -192,7 +192,7 @@ Two values separated by "/" are the two GPUs (CUDA contexts) of a MoE run. Ratio
 1. **gem5:** generated text matches native in all 10 runs; per-phase trace counts equal the controller's counters; instructions per token match native (stories15M 1024: 147.8M vs 148.2M; Qwen 1024: 3,799M vs 3,801M; tinymoe4: 6,354M vs 6,353M).
 2. **CPU DynamoRIO vs gem5:** DRAM reads per token on Qwen 0.5B agree within **0.7%**.
 3. **GPU, earlier NVBit-filter route:** an L2 model indexed by plain modulo overcounted 32k reads by 32%; an XOR-hashed set index matched Nsight (7B short 4.39 vs 4.39 GB, 8k 4.82 vs 4.81, 32k 7.32 vs 7.40). This route was superseded by the Accel-Sim campaign.
-4. **GPU Accel-Sim campaign vs Nsight on the real V100** (all 20 workloads): kernel counts equal in every case; native, capture and hardware tokens identical in every case. DRAM reads within 0–3% in 16 of 20 workloads (every MoE case −2.8% to +0.1%). Writes are under-counted 1.6–56%, but writes are < 2% of decode traffic.
+4. **GPU Accel-Sim campaign vs Nsight on the real V100** (all 20 workloads): kernel counts equal in every case; native, capture and hardware tokens identical in every case. DRAM reads within 0–3% in 16 of 20 workloads (every MoE case −2.8% to +0.1%). Writes are under-counted 1.6–56%, but writes are a small share of traffic on hardware: at most 1.5% for decode up to batch 4, 3.1–4.5% at batch 16, 5.7–10.1% in the prefill windows.
 5. **The one systematic gap is in flash attention's KV reads** and grows with KV size: −8.9% (7B, 4 × 8k), −15.5% (7B, 32k), −30.0% (7B, 4 × 32k). Per-kernel comparison puts it entirely in `flash_attn_ext_vec` (q7_32k: 3,125 MB on hardware vs 1,963 MB simulated; every other kernel within 0.2–0.5%). The V100 re-fetches KV after its 6 MB L2 evicts it (query heads sharing a KV head), about 1.6× per token; Accel-Sim reads it about once. The CPU study saw the same 1.6–1.9× KV amplification with a 22 MB LLC. So the GPU simulation **under-represents** KV traffic; the KV-related gains reported below are, if anything, conservative.
 
 ---
@@ -204,7 +204,7 @@ Two values separated by "/" are the two GPUs (CUDA contexts) of a MoE run. Ratio
 - **Decode is a sweep over the weights.** At short context each token reads about the whole model once: 4.40 GB for 7B (94% of the file), 0.35 GB for 0.5B, 1.94 GB for 30B-A3B (only 8 of 128 experts per layer). The LLC gives no reuse.
 - **KV becomes most of the traffic at long context:** 61% of 7B reads at 32k on the CPU. 7B at 32k reads 9.8–11.5 GB per token (1.6–1.9× weights plus one KV pass); 30B at 32k 14.3 GB.
 - **Batching:** dense 7B traffic per sequence falls 14× at batch 16; the MoE only 3.2×, because the experts touched per layer grow 8 → 23 → 57 at batch 1/4/16.
-- **On the GPU,** the KV share of a 4M-sector window ranges from ~0 (prefill, short decode) to 54% (7B 32k), 73% (30B 32k) and 99.7% (7B 4 × 32k), and KV and weights never share a 2 MiB page.
+- **On the GPU,** the KV share of a 4M-sector window ranges from ~0 (prefill, short decode) to 54% (7B 32k), 50% and 73% (30B 32k, the two GPUs) and 99.7% (7B 4 × 32k), and KV and weights never share a 2 MiB page.
 - **gem5's tinymoe4 has no routing behaviour** (2 experts, both used every token); real routing was studied on Qwen3-30B-A3B.
 
 ### 6.2 Row-buffer behaviour on the CPU (DDR4/DDR5)
@@ -240,7 +240,7 @@ Default configuration, packed placement (`analysis/gpu/proposal.md` section 1):
 **Observations.**
 1. **GPU row hit is already 0.72–0.91, and row hit is not the GPU bottleneck.** About 70 SMs read different rows at once; a single SM's weight stream hits 0.87, merged 0.76. A static bank hash does nothing on the V100 (`xor_global` with Open page ≈ 1.00 of default). (Single-SM vs merged hit rates are from the earlier NVBit-filter route, `ANALYSIS_FULLSCALE.md` section 7.)
 2. **The lever on HBM2 is channel parallelism.** With 256 B interleave, a KV stream concentrates on few channels; spreading it (coarser 2 KiB interleave, or a channel hash) cuts cycles by up to half on KV-heavy windows while *lowering* the row-hit rate (q7_32k: 0.883 → 0.835 with the proposal, cycles −39%).
-3. **Gains concentrate where KV streaming dominates:** dense 32k and batched decode (best 0.53–0.72), MoE long context (0.88–0.98); short decode, prefill and MoE weight streaming gain 3–10%.
+3. **Gains concentrate where KV streaming dominates:** 7B at 32k and 7B batched decode with 4 sequences reach 0.53–0.66 of default cycles (in-sample best per window; class geomeans 0.66–0.72), 7B batch 16 × 512 reaches 0.83, while 0.5B at 32k barely moves (0.99). MoE long context reaches 0.88–0.98; short decode, prefill and MoE weight streaming gain 2–13% (best per window 0.87–0.98).
 4. **2 KiB interleave is not a general fix:** neutral to 40% worse on the non-KV classes.
 5. **Single-window numbers depend on where the window sits.** 2 KiB alone on q7_B4P32768: 0.540 at 30% of the stream, 0.686 at 70%, 1.199 at 10%. The traffic mix changes along the stream.
 
@@ -251,7 +251,7 @@ Default configuration, packed placement (`analysis/gpu/proposal.md` section 1):
 ### 7.1 Page policy (both platforms)
 
 - **CPU:** across 150 non-Open cells the best is 0.968 of Open (HAPPY, one closed-loop cell); nothing else beats 0.976. ClosedCAP costs 12–38% saturated. Timeout is worst in closed loop.
-- **GPU:** close page loses in every window (1.06–1.42). A 256-cycle row timeout alone gains about 1% (0.989 geomean over 35 windows). HAPPY, Adaptive and Region never change the picture.
+- **GPU:** close page loses in every window (1.06–1.76 per window; class geomeans 1.06–1.42). A 256-cycle row timeout alone gains about 1% (0.989 geomean over 35 windows). HAPPY, Adaptive and Region never change the picture.
 - **Verdict:** for LLM inference traffic the mapping, not the page policy, matters. **Keep open page** (with a long timeout on the GPU).
 
 ### 7.2 CPU proposal: one global XOR bank hash
@@ -314,7 +314,7 @@ Each bank-index bit is XORed with a few row bits, using one matrix searched offl
 
 **Known failure and the size gate.** On Qwen 0.5B at 32k the hybrid is 37% *slower* (1.375). That model's K row is 256 B per token per layer (7B and 30B: 1 KiB; stories15M: 576 B), so a 2 KiB channel unit holds 8 consecutive tokens instead of 2. A gate that applies 2 KiB only when the K row is ≥ 1 KiB fixes it (0.909 overall, worst 1.025; on the 27 Qwen 7B/30B windows 0.883 and never worse than default). **The gate was chosen after seeing this case**, so it is a hypothesis supported by one counterexample, not a validated rule.
 
-**Latency.** DRAMsim3 agrees on direction (2 KiB on q7_32k: 0.48 of default cycles; MoE short decode 1.03–1.06; small models 1.12–1.25), but its measured read latency *rises* where cycles fall (q7_32k 74.5 → 93.2 cycles), because in a saturated replay per-request latency mostly reflects queue depth. Ramulator's modelled row latency also rises slightly (hit rate falls). **The improvement claimed is DRAM service time (cycles per request), not per-access latency.**
+**Latency.** DRAMsim3 agrees on direction (2 KiB on q7_32k: 0.48 of default cycles; MoE short decode 1.03–1.06; small models 1.03–1.25), but its measured read latency *rises* where cycles fall (q7_32k 74.5 → 93.2 cycles), because in a saturated replay per-request latency mostly reflects queue depth. Ramulator's modelled row latency also rises slightly (hit rate falls). **The improvement claimed is DRAM service time (cycles per request), not per-access latency.**
 
 ### 7.4 Simulator agreement (GPU)
 
@@ -335,10 +335,10 @@ DRAMsim3 and Ramulator agree on ranking for identity, channel hash and interleav
 
 1. **DRAM-side metric.** Saturated open-loop replay measures how fast DRAM serves a fixed request stream. On the GPU, stalls do not feed back into request timing, so "−39% cycles" is DRAM service time for the window, not token latency. (The CPU closed-loop model covers this for the CPU proposal; an end-to-end GPU number needs the mapping inside Accel-Sim's own DRAM model.)
 2. **GPU KV re-reads are under-counted** (−8.9% to −30.0% reads in KV-heavy cases), which makes KV-page gains conservative.
-3. **Window coverage.** One 128 MB window per GPU context (2–5% of a decode step) for the grid, plus held-out windows at 10% and 70% for 18 contexts (mask transfer) and 22 contexts (hybrid). Quote held-out ranges alongside the 30% numbers.
+3. **Window coverage.** One 128 MB window per GPU context (0.7–13% of a 7B/30B context's decode-step stream) for the grid, plus held-out windows at 10% and 70% for 18 contexts (mask transfer) and 22 contexts (hybrid). Quote held-out ranges alongside the 30% numbers.
 4. **Latency.** Ramulator latency is modelled from hit/miss/conflict counts without queueing; DRAMsim3's measured latency is dominated by queueing in saturated replay.
 5. **Paged attention is not represented.** llama.cpp stores KV contiguously per sequence, so the irregular block gather of vLLM-style paged attention is not in the traces.
-6. **Deviations.** q30_B4P32768 ran with 44 of 49 layers on the GPUs (layers 0–4 on the CPU, absent from its trace). The GPU size gate is post hoc. GPU writes are under-counted (< 2% of decode traffic).
+6. **Deviations.** q30_B4P32768 ran with 44 of 49 layers on the GPUs (layers 0–4 on the CPU, absent from its trace). The GPU size gate is post hoc. GPU writes are under-counted (at most 1.5% of hardware traffic for decode up to batch 4; up to 10% in prefill windows).
 7. **Physical placement and vendor hashes are modelled.** Reading real physical addresses needs root, and Intel/NVIDIA don't document their address hashes.
 
 ---
