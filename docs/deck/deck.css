@@ -255,3 +255,13 @@ section.dark { background: #173A3E; color: #E8F1EC; }
 .tynumt { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 32px; font-weight: 700; line-height: 1; color: #173A3E; margin: 0; }
 .tyh { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 36px; font-weight: 600; line-height: 1.15; color: #F4F1E8; margin: 4px 0 8px; }
 .tyb { font-size: 26px; line-height: 1.35; color: #C9DDD8; margin: 0; }
+
+/* primer: six-field address bar */
+.addr6 .seg.row { width: 220px; }
+.addr6 .seg.bank { width: 120px; }
+.addr6 .seg.bg { width: 170px; background: #E3B79A; }
+.addr6 .seg.rank { width: 110px; background: #6B7F7C; }
+.addr6 .seg.col { width: 180px; }
+.addr6 .seg.chan { width: 140px; }
+.addr6 .seg { border-right: 2px solid #F5F6F1; box-sizing: border-box; }
+.addr6 .seg:last-child { border-right: none; }

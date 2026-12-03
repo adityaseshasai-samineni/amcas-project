@@ -4,13 +4,15 @@
 <div class="pgrid">
 <div>
 <p class="pstep rise" style="--i:0">1 · The mapping splits each address into fields</p>
-<div class="addr rise" style="--i:1">
+<div class="addr addr6 rise" style="--i:1">
 <div class="seg row"><p class="segt">Row</p></div>
 <div class="seg bank"><p class="segt">Bank</p></div>
+<div class="seg bg"><p class="segt dk">Bank group</p></div>
+<div class="seg rank"><p class="segt">Rank</p></div>
 <div class="seg col"><p class="segt dk">Column</p></div>
 <div class="seg chan"><p class="segt">Channel</p></div>
 </div>
-<p class="pcap">Default (RoBaRaCoCh): row in the high bits, channel in the lowest. An XOR hash mixes row bits into the bank or channel bits.</p>
+<p class="pcap">Default RoBaRaCoCh, high bits to low. Channel and rank pick the memory module, bank group and bank the bank, row and column the cell. An XOR hash mixes row bits into the bank or channel bits.</p>
 <p class="pstep rise" style="--i:2">2 · Each field picks a place in the memory</p>
 <div class="chanframe rise" style="--i:3">
 <p class="chanlab">Channel · 32 on the V100, up to 16 in our DDR setups</p>
@@ -33,5 +35,5 @@
 <p class="kdef rise" style="--i:10"><b>Page policy:</b> when to close an open row. Open leaves it, Closed shuts it after each access, Timeout after N idle cycles.</p>
 </div>
 </div>
-<aside>A short primer for anyone new to DRAM. Every physical address is split by the memory controller into fields. The address mapping decides which bits select the channel, the bank inside the channel, the row inside the bank, and the column inside the row. The default in both simulators is RoBaRaCoCh: row in the highest bits, channel in the lowest, so consecutive chunks rotate across channels. An XOR hash replaces a bank or channel bit by the XOR of itself and some row bits; it costs a few gates and breaks up power-of-two strides. Inside a bank only one row can be open at a time, held in the row buffer. Reading the open row is a hit and costs only CL; an idle bank first has to open the row (tRCD + CL); and if a different row is open it must first be closed (tRP + tRCD + CL), a conflict. On the modelled HBM2 these are 12, 24 and 36 memory cycles. The page policy decides when to close a row, and the interleave decides how many consecutive bytes go to one channel. The whole project is about choosing these two knobs well for LLM traffic.</aside>
+<aside>A short primer for anyone new to DRAM. Every physical address is split by the memory controller into six fields: channel, rank, bank group, bank, row and column. Channel and rank pick the memory module, bank group and bank pick one bank, and row and column pick the cell inside it. The default in both simulators is RoBaRaCoCh: from the highest bits down, row, bank, bank group, rank and column, with the channel taken from the low bits, so consecutive chunks rotate across channels. An XOR hash replaces a bank or channel bit by the XOR of itself and some row bits; it costs a few gates and breaks up power-of-two strides. Inside a bank only one row can be open at a time, held in the row buffer. Reading the open row is a hit and costs only CL; an idle bank first has to open the row (tRCD + CL); and if a different row is open it must first be closed (tRP + tRCD + CL), a conflict. On the modelled HBM2 these are 12, 24 and 36 memory cycles. The page policy decides when to close a row, and the interleave decides how many consecutive bytes go to one channel. The whole project is about choosing these two knobs well for LLM traffic.</aside>
 </section>
