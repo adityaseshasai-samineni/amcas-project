@@ -3,10 +3,10 @@
 <h2 class="title">CPU pipeline: Xeon, DynamoRIO, DDR4/DDR5 replay</h2>
 <!-- C1 0,0,368,170  C2 432,0  C3 864,0  C4 1296,0 | C5 1296,240  C6 864,240  C7 432,240  C8 0,240 (all 368x170) -->
 <div class="flowhost rise" style="--i:0; height:410px">
-<div class="node" style="left:0px; top:0px; width:368px; height:170px"><p class="nt">1 · Native run</p><p class="nb">llama.cpp on Xeon 6226R (AVX-512); timestamps per token</p></div>
+<div class="node" style="left:0px; top:0px; width:368px; height:170px"><p class="nt">1 · Native run</p><p class="nb">llama.cpp on Xeon 6226R (AVX-512);&nbsp;<br>timestamps per token</p></div>
 <div class="node" style="left:432px; top:0px; width:368px; height:170px"><p class="nt">2 · Memory trace</p><p class="nb">DynamoRIO 11.3: every load and store, PC and address</p></div>
-<div class="node" style="left:864px; top:0px; width:368px; height:170px"><p class="nt">3 · Token windows</p><p class="nb">record_filter cuts each decode step; model loading dropped</p></div>
-<div class="node" style="left:1296px; top:0px; width:368px; height:170px"><p class="nt">4 · Cache model</p><p class="nb">drcachesim, 22 MiB LLC + stride prefetch; LLC misses out</p></div>
+<div class="node" style="left:864px; top:0px; width:368px; height:170px"><p class="nt">3 · Token windows</p><p class="nb">record_filter cuts each decode step;&nbsp;<br>model loading dropped</p></div>
+<div class="node" style="left:1296px; top:0px; width:368px; height:170px"><p class="nt">4 · Cache model</p><p class="nb">drcachesim, 22 MiB LLC + stride prefetch;&nbsp;<br>LLC misses out</p></div>
 <div class="node" style="left:1296px; top:240px; width:368px; height:170px"><p class="nt">5 · Attribution</p><p class="nb">tag weights, KV, experts; place on 4 KiB or 2 MiB pages</p></div>
 <div class="node" style="left:864px; top:240px; width:368px; height:170px"><p class="nt">6 · DRAM replay</p><p class="nb">Ramulator 2.1 + DRAMsim3, saturated and closed loop</p></div>
 <div class="node" style="left:432px; top:240px; width:368px; height:170px"><p class="nt">7 · Metrics</p><p class="nb">cycles, row hit / miss / conflict, latency vs default</p></div>
@@ -23,15 +23,5 @@
 <div class="panel rise" style="--i:1"><h3 class="h3">Workloads</h3><p class="body">Qwen2.5-0.5B, Qwen2.5-7B and Qwen3-30B-A3B (128 experts, 8 active).&nbsp;<br>Decode at short, 1k, 8k and 32k context;&nbsp;<br>prefill; batches of 4 × 8k, 4 × 32k and 16 × 512.</p></div>
 <div class="panel rise" style="--i:2"><h3 class="h3">Validation</h3><p class="body">Traced output equals untraced output. DRAM reads per token match gem5 within 0.7% (Qwen 0.5B). KV writes are exactly 57,344 B per token (7B). Closed loop 26.2 vs 25.7 GB/s native.</p></div>
 </div>
-<aside>- We run llama.cpp natively on the Xeon node; a small preload library timestamps every decode step.
-- DynamoRIO (a dynamic binary instrumentation tool) runs the same binary under its tracer, drmemtrace, and records every load and store of every thread. We cut that trace into one window per decode step, dropping model loading.
-- Most of those references hit the caches, so each window goes through drcachesim, DynamoRIO's cache simulator configured like the node (22 MiB LLC, stride prefetcher). Its LLC misses are the DRAM reads: 179M for one 7B token at 32k. The method matches gem5's DRAM reads per token within 0.7% on Qwen 0.5B.
-- Each miss is tagged (weights / KV cache / activations / expert) and placed on physical pages (packed, 4 KiB or 2 MiB), since real physical addresses need root.
-- Ramulator 2.1 and DRAMsim3 replay these streams while we vary address mapping, page policy, DRAM type, placement and replay mode. Out come cycles, row hit / miss / conflict rate and latency vs the default mapping.
-- Repeated across:
-  - 3 models: Qwen 0.5B, 7B, 30B-A3B MoE
-  - decode at 12-token, 1k, 8k and 32k context (context = tokens already in the KV cache, filled by a long prompt)
-  - batched decode: 4 × 8k, 4 × 32k, 16 × 512
-  - prefill: processing the prompt itself (compute-bound, mapping barely matters)
-- Finally the XOR bank hash is fitted on one token and tested on the next.</aside>
+<aside>- We run llama.cpp natively on the Xeon node; a small preload library timestamps every decode step.&nbsp;<br>- DynamoRIO (a dynamic binary instrumentation tool) runs the same binary under its tracer, drmemtrace, and records every load and store of every thread. We cut that trace into one window per decode step, dropping model loading.&nbsp;<br>- Most of those references hit the caches, so each window goes through drcachesim, DynamoRIO's cache simulator configured like the node (22 MiB LLC, stride prefetcher). Its LLC misses are the DRAM reads: 179M for one 7B token at 32k. The method matches gem5's DRAM reads per token within 0.7% on Qwen 0.5B.&nbsp;<br>- Each miss is tagged (weights / KV cache / activations / expert) and placed on physical pages (packed, 4 KiB or 2 MiB), since real physical addresses need root.&nbsp;<br>- Ramulator 2.1 and DRAMsim3 replay these streams while we vary address mapping, page policy, DRAM type, placement and replay mode. Out come cycles, row hit / miss / conflict rate and latency vs the default mapping.&nbsp;<br>- Repeated across:&nbsp;<br>- 3 models: Qwen 0.5B, 7B, 30B-A3B MoE - decode at 12-token, 1k, 8k and 32k context (context = tokens already in the KV cache, filled by a long prompt)&nbsp;<br>- batched decode: 4 × 8k, 4 × 32k, 16 × 512&nbsp;<br>- prefill: processing the prompt itself (compute-bound, mapping barely matters)&nbsp;<br>- Finally the XOR bank hash is fitted on one token and tested on the next.</aside>
 </section>
