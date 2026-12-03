@@ -1,7 +1,7 @@
 # Presentation deck (source copy)
 
 Source of the final presentation, copied on 2026-12-03 from the claude.ai Slides artifact
-(https://claude.ai/artifact/U5sz789oAibobR5TZw2wtY, version 1796318147-cc1e). The artifact is the live, editable copy;
+(https://claude.ai/artifact/U5sz789oAibobR5TZw2wtY, version 1796318742-31b5). The artifact is the live, editable copy;
 this folder is a snapshot for the repository.
 
 - `deck.json`: slide order, sections (problem, pipelines, results, appendix), fonts.
@@ -26,5 +26,5 @@ resolve outside the artifact. The same images are in `docs/appendix/`:
 | 041717ea0a5cf99c44deb3479caec6f1 | `term_gpu_hardware.png` |
 | 8b70ab466dcb649873161d898fab814e | `slide_heatmap_cpu_ddr5.png` |
 | 0d3fd3c7d6b4de695acb0555ba1ba787 | `slide_heatmap_cpu_ddr4.png` |
-| 0e61bf10627effe549827cb29bb9105d | `slide_heatmap_gpu_dense.png` |
+| b46f328af33d373d120670fc89c9bcfa | `slide_heatmap_gpu_dense.png` (29-window version) |
 | 3ec64c1f101b000b26b168d99c8b207a | `slide_heatmap_gpu_moe.png` |

@@ -220,7 +220,17 @@ draw(cols, [c for c, _ in CLASSES], blocks,
      f"(RoBaRaCoCh, 256 B interleave, Open) on the same window. Hybrid = KV pages 2 KiB, other pages 256 B + channel hash, Timeout 256.",
      f"{OUT}/heatmap_gpu.png", highlight=("hybrid (proposal)",))
 # slide versions: dense + small-model windows, and MoE windows, so the numbers stay readable on a 1920 x 1080 slide
+# The deck covers only the 20 Qwen workloads (29 windows): the gem5-matched control windows are left out of the slide versions.
+G5Q = "0.5B (gem5)"
 for part, keep in (("dense", lambda c: not c.startswith("MoE")), ("moe", lambda c: c.startswith("MoE"))):
-    idx = [i for i, (lab, c) in enumerate(cols) if keep(c)]
+    idx = [i for i, (lab, c) in enumerate(cols) if keep(c) and not evals[i].startswith("g5_")]
     sb = [(bt, [(lab, [v[i] for i in idx]) for lab, v in rs]) for bt, rs in blocks]
-    draw([cols[i] for i in idx], [c for c, _ in CLASSES], sb, None, None, f"{OUT}/slide_heatmap_gpu_{part}.png", highlight=("hybrid (proposal)",))
+    sc = [(cols[i][0], G5Q if cols[i][1] == "small-model controls" else cols[i][1]) for i in idx]
+    groups = [G5Q if c == "small-model controls" else c for c, _ in CLASSES]
+    draw(sc, groups, sb, None, None, f"{OUT}/slide_heatmap_gpu_{part}.png", highlight=("hybrid (proposal)",))
+    if part == "dense":  # numbers quoted on the slide
+        for bt, rs in sb:
+            for lab, v in rs:
+                if lab in ("hybrid (proposal)", "size-gated hybrid", "2 KiB, default mapping", "ChRaBaRoCo", "bit reversal", "Closed page (CAP)"):
+                    vv = [x for x in v if x]
+                    print(f"  {lab}: geomean {gm(vv):.3f}  min {min(vv):.2f}  max {max(vv):.2f}  n={len(v)}")

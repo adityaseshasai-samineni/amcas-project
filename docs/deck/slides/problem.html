@@ -14,9 +14,9 @@
 </div>
 <div>
 <p class="colhead">ASKED FOR → DELIVERED</p>
-<div class="ask rise" style="--i:2"><p class="asktag">1 · Characterise row-buffer hit rates</p><p class="body">2 capture routes (DynamoRIO, NVBit + Accel-Sim)<br>5 models up to Qwen3-30B-A3B<br>decode to 4 × 32k context</p></div>
+<div class="ask rise" style="--i:2"><p class="asktag">1 · Characterise row-buffer hit rates</p><p class="body">2 capture routes (DynamoRIO, NVBit + Accel-Sim)<br>3 models: Qwen 0.5B, 7B, 30B-A3B MoE<br>decode to 4 × 32k context</p></div>
 <div class="ask rise" style="--i:3"><p class="asktag">2 · Propose a mapping or policy</p><p class="body">CPU: one global XOR bank hash.&nbsp;<br>GPU: a class-aware hybrid channel interleave.&nbsp;<br>Both keep open page.</p></div>
-<div class="ask rise" style="--i:4"><p class="asktag">3 · Quantify the improvement</p><p class="body">Cycles, row hit and latency vs the default and prior schemes (MOP4CLXOR, bit reversal, HAPPY, close page) in 24,000+ GPU replays plus CPU grids.</p></div>
+<div class="ask rise" style="--i:4"><p class="asktag">3 · Quantify the improvement</p><p class="body">Cycles, row hit and latency vs the default and prior schemes (MOP4CLXOR, bit reversal, HAPPY, close page) in 20,000+ GPU replays plus CPU grids.</p></div>
 </div>
 </div>
 <aside>The problem statement asks for three things: characterise row-buffer hit rates for attention and MoE traces with DRAMsim and Ramulator, propose a mapping or row-buffer policy for this class, and report hit-rate and latency improvements. Prior DRAM mapping work (Shao and Davis bit reversal, GF(2) XOR mappings, HSRAI) and page policies like HAPPY were evaluated on HPC and SPEC-style workloads; the closest LLM memory characterisation (Banasik 2025) stops at the CPU caches. So the first job was to produce trustworthy DRAM-level traces of real LLM inference, which is what the next two slides describe.</aside>
