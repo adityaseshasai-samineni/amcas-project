@@ -1,0 +1,272 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMCAS · Appendix A: CPU</title><style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f7f1;color:#192e31;font:16px/1.55 Inter,system-ui,sans-serif}main,nav{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}header{background:#173a3e;color:#fcfaf2;padding:40px 0 32px}header div{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;font-weight:500;line-height:1.12}h1{font-size:clamp(38px,6vw,72px);margin:12px 0}header small{color:#bce2cc}header p{color:#e0e9e5;margin:12px 0 0}nav{display:flex;gap:20px;flex-wrap:wrap;padding-top:16px;padding-bottom:16px;border-bottom:1px solid #b9cbc4}a{color:#146568;text-underline-offset:3px}section{padding:24px 0 22px;border-bottom:1px solid #a7b9b2}h2{font-size:36px;margin:10px 0 16px}h3{font-size:20px;margin:25px 0 8px}p,li{max-width:100ch}p{margin:10px 0 16px}li{margin:.65em 0}.scroll{max-width:100%;overflow:auto;margin:15px 0 20px;border:1px solid #c4d0c9;border-radius:6px;background:white}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.42;font-variant-numeric:tabular-nums}caption{text-align:left;padding:12px 14px;font-weight:650;background:#e1eae3}th,td{padding:9px 13px;text-align:left;border-bottom:1px solid #dce3dd}thead{background:#24494b;color:white}tbody th{font-weight:600}tbody tr:nth-child(even){background:#f4f7f3}details{margin:14px 0;padding:10px 14px;background:#edf1ea;border-radius:5px}summary{cursor:pointer;color:#18565a;font-weight:650}:focus-visible{outline:3px solid #bb6b25;outline-offset:2px}footer{padding:28px 0;color:#496062}@media print{body{background:white}nav{display:none}.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}tr{break-inside:avoid}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}main p:has(img){max-width:none}main img{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.18)}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; Appendix A &nbsp; / &nbsp; 3 December 2026</small><h1>Appendix A: CPU experiments in detail (DynamoRIO, Xeon, DDR4/DDR5)</h1><p>A companion to section 3.3 of the final report, with the hardware, every tool's inputs and outputs, what memory looks like at each level, and terminal captures from the runs. The worked example throughout is Qwen2.5-7B Q4_K_M at 32k context, decode step 16, the run behind the report's CPU headline.</p></div></header><nav aria-label="Sections"><a href="#a-1-hardware-and-software">A.1 Hardware and software</a><a href="#a-2-the-pipeline-at-a-glance">A.2 The pipeline at a glance</a><a href="#a-3-tools-inputs-and-outputs">A.3 Tools: inputs and outputs</a><a href="#a-4-what-memory-looks-like">A.4 What memory looks like</a><a href="#a-5-terminal-captures">A.5 Terminal captures</a><a href="#a-6-experiment-inventory">A.6 Experiment inventory</a></nav><main>
+<p>Companion pages: the <a href="AMCAS_REPORT.html">final report</a> (section 3.3) and <a href="APPENDIX_B_GPU.html">Appendix B (GPU)</a>. The example run is <code>qwen2.5-7b-instruct-q4_k_m-00001-of-00002_s1n1t4_attr_c32k</code>.</p>
+
+<section><h2 id="a-1-hardware-and-software">A.1 Hardware and software</h2>
+<p>All CPU capture and replay ran on the RCE Slurm cluster. Values below were read on the nodes (lscpu, numactl, EDAC sysfs) on 2026-12-03, except where noted.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 1"><table>
+<thead>
+<tr>
+  <th></th>
+  <th>node01 (capture, native runs, most replays)</th>
+  <th>node03 (capture and replay overflow)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>CPU</td>
+  <td>2 × Intel Xeon Gold 6226R @ 2.90 GHz (Cascade Lake), 16 cores / 32 threads each</td>
+  <td>4 × Intel Xeon Gold 6226 @ 2.70 GHz, 12 cores / 24 threads each</td>
+</tr>
+<tr>
+  <td>ISA used</td>
+  <td>AVX-512 (F, BW, VNNI); llama.cpp <code>build-fast</code></td>
+  <td>same flags</td>
+</tr>
+<tr>
+  <td>Caches per socket</td>
+  <td>L1d 32 KiB, L1i 32 KiB, L2 1 MiB per core; <strong>L3 22 MiB, 11-way</strong></td>
+  <td>L3 19.25 MiB</td>
+</tr>
+<tr>
+  <td>Memory</td>
+  <td><strong>16 × 32 GB DDR4 DIMMs = 512 GB</strong> (EDAC: &quot;Unbuffered-DDR4&quot;, x4); 2 NUMA nodes of 256 GB</td>
+  <td>12 × 16 GB DDR4 (x8), 4 NUMA nodes, 187 GiB</td>
+</tr>
+<tr>
+  <td>Channels</td>
+  <td>2 memory controllers × 3 channels per socket = 6 per socket, 12 in all; controller 0 channels 0 and 1 have 2 DIMMs, the rest 1</td>
+  <td>3 channels per socket in use</td>
+</tr>
+<tr>
+  <td>DIMM speed</td>
+  <td>not readable without root; <strong>DDR4-2933 assumed</strong> (the 6226R's maximum): ≈141 GB/s per socket peak</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td>OS</td>
+  <td>CentOS Stream 8, kernel 4.18, glibc 2.28, THP <code>[always]</code></td>
+  <td>same</td>
+</tr>
+</tbody>
+</table></div>
+<p>Slurm lists node01 with 384,907 MB configured. The OS sees 502 GiB and EDAC lists 16 × 32 GB, so the hardware total is 512 GB. Older notes in <code>CLAUDE.md</code> say 384 GB; that is the Slurm figure.</p>
+<p><strong>Software.</strong> llama.cpp (commit <code>0ec4027</code>, <code>build-fast</code>, OpenMP, 4 threads), DynamoRIO 11.3.0 (<code>drrun</code>, <code>drraw2trace</code>, <code>drcachesim</code>, <code>record_filter</code>), Ramulator 2.1 (Python bindings, <code>ramulator2-grid</code> build), DRAMsim3 (with our <code>dramsim3_drain.cc</code> and <code>dramsim3_loop.cc</code> drivers), Python 3 in the <code>gem5</code> micromamba env (numpy).</p>
+</section><section><h2 id="a-2-the-pipeline-at-a-glance">A.2 The pipeline at a glance</h2>
+<pre><code>GGUF model + prompt (corpus.txt, 31,001 tokens)
+   │
+   ▼
+llama-drattr (llama.cpp, 4 threads) ──LD_PRELOAD decode_stamp.so──► steps_native.txt (B/E timestamps per llama_process call)
+   │  run 1: native                      run 2: same binary, DynamoRIO attached for step 16 only (&quot;drburst&quot;)
+   ▼                                                    │
+plain.out (text) ═══════ must equal ═══════ traced.out  ├─► drmemtrace.*.dir/raw   (per-thread raw memtrace)
+                                                        └─► tensors.tsv            (address map of every tensor)
+drraw2trace -compress gzip ──► drmemtrace.*.dir/trace/*.trace.gz
+   │                       (record_filter cuts load / stepK windows by timestamp when a run spans several steps)
+   ▼
+drcachesim (4 cores, 4×32 KiB L1, 22 MiB 11-way LLC) ──► cachesim_*.txt (hit/miss counts) + miss.gz (one line per LLC miss)
+   │
+   ▼
+drmiss_export.py + tensors.tsv ──► attr/summary.json, attribution.json, export.txt (class shares, strides, offline row hit)
+   │
+   ▼
+grid_gen.py (4M-read window at 30%; placement; DRAM layout; XOR search) ──► *.trc request streams + *.ranges + manifest.json
+   │
+   ├─► grid_replay.py   → Ramulator 2.1 (saturated)            → replay.json / replay.txt
+   ├─► dramsim3_replay.py → DRAMsim3 DDR4-2933 6 ch            → ds3.json / ds3.txt
+   └─► closed-loop, real-memory, DRAM-technology, held-out and transfer studies (same streams, other drivers)
+</code></pre>
+</section><section><h2 id="a-3-tools-inputs-and-outputs">A.3 Tools: inputs and outputs</h2>
+<p>Sizes are from the 7B 32k example unless noted.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 2"><table>
+<thead>
+<tr>
+  <th>#</th>
+  <th>Tool (script)</th>
+  <th>Inputs</th>
+  <th>Outputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><strong>llama-drattr</strong>: llama.cpp <code>build-fast</code> plus our step hooks (<code>scripts/17_drattr.sh</code>)</td>
+  <td>GGUF model (4.68 GB, two-part file); prompt file (116,000 chars of <code>corpus.txt</code> = 31,001 tokens); <code>-t 4 -tb 4 -c 32768 -n 2 --temp 0 --seed 1 --no-warmup -no-cnv</code></td>
+  <td><code>plain.out</code> (generated text), <code>plain.err</code> (llama.cpp log with timings)</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><strong>decode_stamp.so</strong> (<code>tools/decode_stamp.c</code>, LD_PRELOAD)</td>
+  <td>every <code>llama_process</code> call</td>
+  <td><code>steps_native.txt</code> / <code>steps_traced.txt</code>: <code>B k t</code> / <code>E k t</code> lines; <code>t</code> = µs since 1601 (DynamoRIO's clock), 34 lines for 17 calls</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><strong>DynamoRIO drmemtrace</strong>, attached for one <code>llama_process</code> call only: call 16, the first decode call after the 16 prompt micro-batches (<code>AMCAS_SKIP_STEPS=16 AMCAS_TRACE_STEPS=1</code>, offline, <code>-max_trace_size 16 GiB</code>)</td>
+  <td>the same binary and arguments</td>
+  <td><code>drmemtrace.llama-drattr.&lt;pid&gt;.dir/raw/</code> (per-thread raw files, <code>funclist.log</code>, <code>encodings.bin</code>); <code>traced.out</code>, which must match <code>plain.out</code> (checked: &quot;same text: yes&quot;); <code>traced.err</code> (log: <code>drburst: attaching at step 16</code>)</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><strong>tensor dump</strong> (our llama.cpp patch, <code>AMCAS_TENSORS=</code>)</td>
+  <td>the ggml graph of the traced step</td>
+  <td><code>tensors.tsv</code>: <code>step name data nbytes type op ne0..ne3</code>, 414 tensors (339 weights, 56 KV, 19 activations)</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><strong>drraw2trace</strong> <code>-jobs 8 -compress gzip</code></td>
+  <td><code>raw/</code></td>
+  <td><code>trace/drmemtrace.*.trace.gz</code>, one per thread, plus <code>cpu_schedule.bin.zip</code> and <code>serial_schedule.bin.gz</code>. For the 0.5B phase run: 2.8 GB raw → 2.5 GB trace (screenshot A-2)</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><strong>record_filter</strong> <code>-trim_before_timestamp/-trim_after_timestamp</code> (phase runs, <code>14_drmem_phases.sh</code>)</td>
+  <td>trace dir and the <code>B/E</code> stamps</td>
+  <td>one trace dir per window (<code>load</code>, <code>step0</code>, <code>step1</code>); e.g. &quot;Output 307,190,440 entries from 5,556,640,112&quot; for 0.5B step 1</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><strong>drcachesim</strong> <code>-cores 4 -LL_size 22M -LL_assoc 11 -data_prefetcher none -LL_miss_file miss.gz</code></td>
+  <td>trace dir (one step)</td>
+  <td><code>cachesim_nopf.txt</code> (per-core L1 and LLC stats: <strong>179,460,712 LLC misses</strong>, 63.5% local miss rate); <code>miss.gz</code> (619 MB): <code>thread,pc,address</code> per LLC miss. DRAM read counts with the stride prefetcher on (LL misses + prefetch misses) come from the phase runs (<code>drphases</code>, <code>drcheck</code>)</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><strong>drmiss_export.py</strong> (<code>--tensors tensors.tsv --no-trace</code>)</td>
+  <td><code>miss.gz</code>, <code>tensors.tsv</code></td>
+  <td><code>attr/summary.json</code> (reads, footprint 1,502,908 pages, stride histogram, offline row hit by placement × mapping); <code>attr/attribution.json</code> (per class: reads, share, MB, stride, tensors touched); <code>export.txt</code>. Here <strong>KV 61.5% (7,062 MB), dense weights 38.1% (4,371 MB)</strong>, activations 0.2%</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td><strong>grid_gen.py</strong> (<code>scripts/34_grid.sh</code>)</td>
+  <td><code>miss.gz</code>, <code>tensors.tsv</code>; <code>--window 4000000 --start-frac 0.3 --placements packed,thp --drams d4r6,x16 --fanin 3</code></td>
+  <td>per placement × DRAM × address transform: <code>&lt;pl&gt;_&lt;dram&gt;_&lt;stream&gt;.trc</code> (Ramulator load trace, one <code>LD 0x&lt;physical&gt;</code> line per 64 B read); <code>.ranges</code> (2 MiB granule → class W/K/O, for the Region policy); <code>manifest.json</code> (window, the searched XOR matrices such as <code>bank bit 1 ^= row6 ^ row11</code>, offline oracle counts); <code>make.txt</code> (log)</td>
+</tr>
+<tr>
+  <td>10</td>
+  <td><strong>grid_replay.py</strong> (Ramulator 2.1; mappers RoBaRaCoCh, MOP4CLXOR, ChRaBaRoCo)</td>
+  <td>the <code>.trc</code> streams, <code>.ranges</code>; policies Open, ClosedCAP, Timeout 16/64/256, Region, HAPPY ×2, Adaptive ×2, and the internal oracles Oracle/OracleRec</td>
+  <td><code>replay.json</code>: 480 records per workload, <code>{placement, dram, mapping, mapper, policy, reads, cycles, hit_rate, miss_rate, conflict_rate, avg_read_latency, throughput_MBps}</code>; <code>replay.txt</code> (one line per replay)</td>
+</tr>
+<tr>
+  <td>11</td>
+  <td><strong>dramsim3_replay.py</strong> with <code>dramsim3_drain.cc</code> (DDR4-2933 16Gb x8, 2 ranks, rochrababgco, <code>--nch 6</code>)</td>
+  <td>the <code>d4r6</code> streams</td>
+  <td><code>ds3.json</code> / <code>ds3.txt</code>: per-channel read split, then OPEN_PAGE and CLOSE_PAGE reads, row hit, latency and cycles per mapping</td>
+</tr>
+<tr>
+  <td>12</td>
+  <td>other drivers on the same streams</td>
+  <td><code>miss.gz</code>, <code>tensors.tsv</code></td>
+  <td>closed loop (<code>policy_replay.py</code>, <code>dramsim3_loop.cc</code>, 4 SimpleO3 cores calibrated to native GB/s); real-node model (<code>realmem_*.py</code>); DRAM technologies (<code>dramtech_*.py</code>: LPDDR5/6, HBM3/4, GDDR6); MOP4CLXOR study (<code>mop4_*.py</code>); held-out token (<code>heldout_remap.py</code>); cross-model transfer (<code>transfer_remap.py</code>); write-back stream (<code>drwb.c</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Native reference runs</strong> (<code>scripts/12_native_fullscale.sh</code>, <code>24_native_ctx.sh</code>). Inputs: the same GGUF files and <code>llama-bench</code> / <code>llama-batched-bench</code> arguments. Outputs: <code>results/fullscale/native/*.threads.json</code> and <code>*.batched.jsonl</code>, giving tokens/s per thread count, batch and context. These calibrate the closed-loop replays (26.2 GB/s modelled vs 25.7 GB/s native for short-context 7B).</p>
+</section><section><h2 id="a-4-what-memory-looks-like">A.4 What memory looks like</h2>
+<p><img src="appendix/memory_cpu.png" alt="CPU memory: node01 DIMM population, virtual address map of the 7B 32k step, KV-cache layout and DRAM address bit fields" /></p>
+<p><strong>(a) The real machine.</strong> Each socket has two integrated memory controllers with three DDR4 channels each. On node01 every socket holds 8 × 32 GB DIMMs: two channels with 2 DIMMs per channel, four with one. The replay model <code>d4r6</code> takes one socket: 6 channels, one dual-rank 32 GB DIMM per channel, DDR4-2933 21-21-21, and 256 B chunks rotating over channels (<code>channel = (addr &gt;&gt; 8) mod 6</code>). Intel's real address hash is not public, so the model's default mapping is RoBaRaCoCh.</p>
+<p><strong>(b) The process at decode step 16.</strong> Taken from <code>tensors.tsv</code>, virtual addresses as llama.cpp allocated them:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 3"><table>
+<thead>
+<tr>
+  <th>Class</th>
+  <th>Tensors</th>
+  <th>Bytes</th>
+  <th>Virtual span</th>
+  <th>Share of DRAM reads at this step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>activations (compute buffer)</td>
+  <td>19</td>
+  <td>0.9 MiB</td>
+  <td>141 MiB, lowest addresses</td>
+  <td>0.2%</td>
+</tr>
+<tr>
+  <td>KV cache</td>
+  <td>56 (K and V for 28 layers)</td>
+  <td>1,792 MiB</td>
+  <td>one contiguous 1,792 MiB block</td>
+  <td>61.5%</td>
+</tr>
+<tr>
+  <td>weights</td>
+  <td>339</td>
+  <td>4,460 MiB</td>
+  <td>spread over 7,443 MiB, with gaps</td>
+  <td>38.1%</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>KV cache layout.</strong> One K and one V tensor per layer, alternating (K0, V0, K1, V1, …). Each is <code>ne0 = 512</code> (4 KV heads × 128) by <code>ne1 = 32,768</code> positions in f16: 32,768 × 512 × 2 B = 32 MiB. Each new token appends 28 layers × 2 × 512 × 2 B = <strong>57,344 B</strong>, which the attribution measured exactly. Reading the whole context once per step is why KV dominates at 32k.</p>
+<p><strong>(c) Physical placement and address bits.</strong> The capture gives virtual addresses only (no root, so no pagemap). Physical placement is therefore modelled, in a 32 GB pool:</p>
+<ul>
+<li><strong>packed</strong>: virtual order, untouched pages dropped.</li>
+<li><strong>4 KiB</strong>: 4 KiB pages shuffled onto random frames.</li>
+<li><strong>thp</strong>: 2 MiB pages on random 2 MiB frames, which is what the kernel's <code>THP [always]</code> setting gives large buffers.</li>
+</ul>
+<p>Then the DRAM mapping cuts the physical address into fields, as in the figure:</p>
+<ul>
+<li><strong>DDR4 (per channel):</strong> 6-bit line offset, 7 column bits (8 KiB row), 5 bank bits (rank, bank group, bank), 17 row bits.</li>
+<li><strong>DDR5 x16:</strong> 256 B channel interleave over 16 sub-channels, 6 column bits split around the channel field, 5 bank bits, 16 row bits.</li>
+</ul>
+<p><strong>The proposal.</strong> The XOR proposal (<code>xor_global</code>) replaces each bank bit by itself XOR up to 3 row bits. The searched matrix for 7B 32k on DDR5 THP is <code>bank0 ^= row13 ^ row11</code>, <code>bank1 ^= row11 ^ row5</code>, <code>bank2 ^= row0</code>, <code>bank4 ^= row7</code> (from <code>make.txt</code>). Because the XOR is a bijection, every address keeps its own unique location.</p>
+</section><section><h2 id="a-5-terminal-captures">A.5 Terminal captures</h2>
+<p>These are real sessions captured on 2026-12-03, then drawn as terminal windows by <code>docs/appendix/term2png.py</code>; the text is the unedited command output, and only <code>srun</code> queue messages were dropped. &quot;laptop&quot; sessions read the <code>cluster-data/</code> copy that the cluster publishes. The raw DynamoRIO trace of the 7B 32k step was deleted after analysis (scratch space), so screenshot A-2 shows the 0.5B phase run that is still on node01's <code>/scratch</code>.</p>
+<p><strong>A-1. The capture node.</strong> CPU model, caches, NUMA sizes and the DIMMs of socket 0 as EDAC reports them.</p>
+<p><img src="appendix/term_cpu_hardware.png" alt="node01 lscpu, numactl and EDAC DIMM list" /></p>
+<p><strong>A-2. A raw DynamoRIO trace.</strong> Per-thread gzip traces after <code>drraw2trace</code>: the main thread holds most of the trace, and the OpenMP workers each hold about 110 MB. The last line is the run's generated text.</p>
+<p><img src="appendix/term_cpu_dynamorio.png" alt="DynamoRIO trace directory on node01 scratch" /></p>
+<p><strong>A-3. Capture outputs for 7B 32k.</strong> The step stamps, the one-step attach, the LLC simulation (179 M misses), the first LLC misses (<code>thread,pc,address</code>), and two rows of the tensor map.</p>
+<p><img src="appendix/term_cpu_capture.png" alt="7B 32k capture outputs: steps, drcachesim LLC stats, miss stream, tensor map" /></p>
+<p><strong>A-4. Replay results.</strong> <code>grid_gen.py</code> reports the window (4M reads starting at read 53.8M of 179.5M, class shares W/K/O 0.49 / 0.50 / 0.005) and the searched XOR. <code>replay.txt</code> holds Ramulator's result per mapping × policy.</p>
+<p>On DDR5 x16 with THP the XOR bank hash cuts cycles from 4.714M to 3.950M (−16.2%, Open page) and from 6.521M to 4.570M (−29.9%, ClosedCAP). Row hit rises from 0.880 to 0.957 and read latency falls from 238 to 192 cycles. The headline −16.7% / −29.1% in the report comes from the H1 replay, a 12M-read window of the same step (<code>region/</code> study); this 4M-read grid window agrees within one point.</p>
+<p><img src="appendix/term_cpu_replay.png" alt="Ramulator results for the 7B 32k grid window" /></p>
+</section><section><h2 id="a-6-experiment-inventory">A.6 Experiment inventory</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 4"><table>
+<thead>
+<tr>
+  <th>Group</th>
+  <th>Runs / replays</th>
+  <th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Native benchmarks (threads, batch, context)</td>
+  <td>3 models × thread and batch sweeps, plus 32k context</td>
+  <td><code>cluster-data/results/fullscale/native/</code></td>
+</tr>
+<tr>
+  <td>Validated DynamoRIO captures</td>
+  <td>44 (single-step attributed captures, phase runs, batched and prefill windows, write-back runs, the 4-token MoE run)</td>
+  <td><code>cluster-data/results/fullscale/{drattr,drphases,drbatch,drburst,drcheck,prefill,drwb,moe}/</code></td>
+</tr>
+<tr>
+  <td>Main mapping × policy grid</td>
+  <td>9,020 Ramulator replays: 19 workloads, each 2 placements × 2 DRAMs × 10 mappings × policies (9,840 records less 820 <code>OracleRec</code>)</td>
+  <td><code>.../fullscale/grid/</code></td>
+</tr>
+<tr>
+  <td>Region-policy study</td>
+  <td>608</td>
+  <td><code>.../fullscale/region/</code></td>
+</tr>
+<tr>
+  <td>Other replay and control records</td>
+  <td>5,428 (closed loop, calibration, real-memory DDR4, DRAM technologies, MOP4CLXOR, DRAMsim3 loop, held-out, transfer, fragmentation)</td>
+  <td><code>.../fullscale/{chanloop,calib,realmem,dramtech,mop4,ds3loop,heldout,transfer,frag,policy,memsys}/</code></td>
+</tr>
+<tr>
+  <td><strong>Total CPU replays</strong></td>
+  <td><strong>15,056</strong> (16,692 records, less 1,636 internal <code>OracleRec</code> rows)</td>
+  <td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Headline numbers derived from these are in <code>analysis/fullscale/headline.md</code> and <code>ANALYSIS_FULLSCALE.md</code>.</p>
+</section></main><footer><div style="max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)">Generated from <code>docs/APPENDIX_A_CPU.md</code> by <code>docs/build_report_html.py</code>. Companion pages: <a href="AMCAS_REPORT.html">final report</a>, <a href="APPENDIX_A_CPU.html">Appendix A (CPU)</a>, <a href="APPENDIX_B_GPU.html">Appendix B (GPU)</a>, <a href="experiments.html">experiment tables</a>.</div></footer></body></html>

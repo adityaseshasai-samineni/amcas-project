@@ -1,0 +1,292 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMCAS · Appendix B: GPU</title><style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f7f1;color:#192e31;font:16px/1.55 Inter,system-ui,sans-serif}main,nav{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}header{background:#173a3e;color:#fcfaf2;padding:40px 0 32px}header div{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;font-weight:500;line-height:1.12}h1{font-size:clamp(38px,6vw,72px);margin:12px 0}header small{color:#bce2cc}header p{color:#e0e9e5;margin:12px 0 0}nav{display:flex;gap:20px;flex-wrap:wrap;padding-top:16px;padding-bottom:16px;border-bottom:1px solid #b9cbc4}a{color:#146568;text-underline-offset:3px}section{padding:24px 0 22px;border-bottom:1px solid #a7b9b2}h2{font-size:36px;margin:10px 0 16px}h3{font-size:20px;margin:25px 0 8px}p,li{max-width:100ch}p{margin:10px 0 16px}li{margin:.65em 0}.scroll{max-width:100%;overflow:auto;margin:15px 0 20px;border:1px solid #c4d0c9;border-radius:6px;background:white}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.42;font-variant-numeric:tabular-nums}caption{text-align:left;padding:12px 14px;font-weight:650;background:#e1eae3}th,td{padding:9px 13px;text-align:left;border-bottom:1px solid #dce3dd}thead{background:#24494b;color:white}tbody th{font-weight:600}tbody tr:nth-child(even){background:#f4f7f3}details{margin:14px 0;padding:10px 14px;background:#edf1ea;border-radius:5px}summary{cursor:pointer;color:#18565a;font-weight:650}:focus-visible{outline:3px solid #bb6b25;outline-offset:2px}footer{padding:28px 0;color:#496062}@media print{body{background:white}nav{display:none}.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}tr{break-inside:avoid}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}main p:has(img){max-width:none}main img{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.18)}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; Appendix B &nbsp; / &nbsp; 3 December 2026</small><h1>Appendix B: GPU experiments in detail (V100, NVBit, Accel-Sim, HBM2)</h1><p>A companion to section 3.4 of the final report, with the hardware, every tool's inputs and outputs, what memory looks like at each level, and terminal captures from the runs. The worked example throughout is case q7_32k: Qwen2.5-7B Q4_K_M, one sequence at 32k context, one traced decode step on one V100.</p></div></header><nav aria-label="Sections"><a href="#b-1-hardware-and-software">B.1 Hardware and software</a><a href="#b-2-the-pipeline-at-a-glance">B.2 The pipeline at a glance</a><a href="#b-3-tools-inputs-and-outputs">B.3 Tools: inputs and outputs</a><a href="#b-4-what-memory-looks-like">B.4 What memory looks like</a><a href="#b-5-terminal-captures">B.5 Terminal captures</a><a href="#b-6-experiment-inventory">B.6 Experiment inventory</a></nav><main>
+<p>Companion pages: the <a href="AMCAS_REPORT.html">final report</a> (section 3.4) and <a href="APPENDIX_A_CPU.html">Appendix A (CPU)</a>. The worked example is case <code>q7_32k</code>.</p>
+<p>The GPU case reads the CPU run's prompt file (<code>AMCAS_LITERAL_FILE</code> points at the CPU capture's <code>prompt.txt</code>), so the CPU and GPU 7B 32k windows decode after the same 31,001-token prompt.</p>
+
+<section><h2 id="b-1-hardware-and-software">B.1 Hardware and software</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 1"><table>
+<thead>
+<tr>
+  <th></th>
+  <th>node04 (capture and hardware reference)</th>
+  <th>node03 (simulation and replay)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>GPUs</td>
+  <td><strong>2 × Tesla V100-PCIE-16GB</strong> (Volta, sm_70), driver 580.65.06, CUDA 13.0 driver API, nvcc 12.6</td>
+  <td>none used</td>
+</tr>
+<tr>
+  <td>GPU memory</td>
+  <td>HBM2, 4 stacks, 4096-bit bus, max memory clock 877 MHz (≈898 GB/s peak), 16,384 MiB per GPU, <strong>ECC enabled</strong></td>
+  <td>—</td>
+</tr>
+<tr>
+  <td>GPU compute</td>
+  <td>80 SMs, max SM clock 1380 MHz, 6 MiB L2</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td>Host CPU</td>
+  <td>2 × Xeon Gold 6226R, 32 cores, 376 GiB</td>
+  <td>4 × Xeon Gold 6226, 48 cores, 187 GiB</td>
+</tr>
+<tr>
+  <td>OS</td>
+  <td>Rocky Linux 8.10, kernel 4.18, glibc 2.28</td>
+  <td>CentOS Stream 8, kernel 4.18</td>
+</tr>
+<tr>
+  <td>Scratch used by the campaign</td>
+  <td>195 GB (native and capture staging)</td>
+  <td>595 GB (kernel traces, simulator exports)</td>
+</tr>
+</tbody>
+</table></div>
+<p>GPU values were read with <code>nvidia-smi</code> on 2026-12-03 (screenshot B-1). The allocation got one GPU because the other was busy; Slurm lists node04 with <code>gpu:2</code>, and the two-GPU MoE captures used both. The longest replay (q7_B4P32768, 817 kernels) ran on node07 from a verified copy.</p>
+<p><strong>Software.</strong></p>
+<ul>
+<li><strong>llama.cpp</strong> CUDA build with our driver <code>llama-gpu-batch-v3</code> (<code>gpu_batch_main.cpp</code>).</li>
+<li><strong>NVBit 1.8</strong> with the Accel-Sim tracer (trace format version 6). We patched it for multi-GPU and for the profiler window.</li>
+<li><strong>Nsight Compute</strong> for the hardware reference.</li>
+<li><strong>Accel-Sim</strong> (gpgpu-sim core, SM7_QV100 config) with our <code>AMCAS_DRAM_EXPORT</code> patch.</li>
+<li><strong>Ramulator 2.1</strong> (HBM2) and <strong>DRAMsim3</strong> (HBM2, our <code>gpu_ds3_drain.cc</code> driver).</li>
+</ul>
+</section><section><h2 id="b-2-the-pipeline-at-a-glance">B.2 The pipeline at a glance</h2>
+<pre><code>cases/q7_32k.json (model, sequences, context, steps, prompt file)
+   │
+   ▼  node04 ─────────────────────────────────────────────────────────────────────────────────
+llama-gpu-batch-v3  (prefill 31,001 tokens, decode; cudaProfilerStart/Stop around one step)
+   ├── native run ─────────► native.tokens, native.steps, native.tensors.tsv, native.status.json
+   ├── under NVBit tracer ─► traces/kernel-&lt;id&gt;-ctx_&lt;ctx&gt;.trace.xz × 538, kernelslist.g, capture.tokens
+   └── under Nsight Compute ► hardware.raw (dram__bytes_read/write.sum per kernel), hardware.tokens
+        gates: native = capture = hardware tokens; kernel count NVBit = Nsight
+   │  rsync (file count and bytes must match)
+   ▼  node03 ─────────────────────────────────────────────────────────────────────────────────
+Accel-Sim (SM7_QV100, kernel by kernel) + AMCAS_DRAM_EXPORT ──► dram.csv.gz (every L2→DRAM request)
+   ▼
+export_masked_sectors ──► masked.dram (one u64 per 32 B sector)  +  masked.dram.packed (2 MiB first-touch frames)
+   ▼                       reconcile_case.py ──► validation.json (simulated vs Nsight bytes)
+prepare_policy.py + policy_grid.py (window: 4M sectors at 30%)
+   ├─► Ramulator 2.1, 32 HBM2 controllers, saturated ──► policy_grid/results.json (400 replays)
+   └─► DRAMsim3 HBM2, timed ───────────────────────────► policy_grid/dramsim3_results.json (80 replays)
+   ▼
+holdout.py · xworkload.py · hybrid.py ──► holdout/*.json, xworkload/results.json, hybrid/*.json
+</code></pre>
+</section><section><h2 id="b-3-tools-inputs-and-outputs">B.3 Tools: inputs and outputs</h2>
+<p>Sizes and counts are from <code>q7_32k</code> unless noted.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 2"><table>
+<thead>
+<tr>
+  <th>#</th>
+  <th>Tool (script)</th>
+  <th>Inputs</th>
+  <th>Outputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><strong>Case definition</strong> (<code>cases/&lt;case&gt;.json</code>, <code>resolve_cases.py</code>)</td>
+  <td>the CPU workload it mirrors</td>
+  <td>JSON: model file, <code>AMCAS_B</code> (sequences) = 1, <code>AMCAS_CTX</code> = 32768, <code>AMCAS_NGEN</code> = 3, <code>AMCAS_SKIP_STEPS</code> = 1, <code>AMCAS_TRACE_STEPS</code> = 1, <code>AMCAS_GPU_LAYERS</code> = 99 (full offload), <code>AMCAS_FA</code> = −1 (flash attention auto), prompt file and its SHA-256</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><strong>llama-gpu-batch-v3</strong>, native (<code>run_case.py</code>, <code>capture_array.sh</code>)</td>
+  <td>GGUF model, case environment</td>
+  <td><code>native.tokens</code> (generated token IDs), <code>native.prompt_tokens</code>, <code>native.steps</code> (B/E stamps per step), <code>native.tensors.tsv</code> (address map), <code>native.response_seq0.txt</code>, <code>native.status.json</code>. Gate: run completes, every layer offloaded, valid output</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><strong>NVBit + Accel-Sim tracer</strong> (same binary, <code>ACTIVE_FROM_START=0</code> so only the <code>cudaProfilerStart/Stop</code> window is traced)</td>
+  <td>the same binary and case</td>
+  <td><code>traces/kernel-&lt;id&gt;-ctx_&lt;ctx&gt;.trace.xz</code>, one per kernel: <strong>538 files, 15 GB</strong>. Each is a header (kernel name, grid and block dims, shared and local memory bases) plus every warp instruction (PC, active mask, registers, opcode, and for memory instructions the addresses of all active threads, compressed as base + stride). Also <code>kernelslist.g</code> (launch order), <code>capture.phase_kernels.json</code> (kernels per step), <code>capture.tokens</code>, which must equal <code>native.tokens</code></td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><strong>Nsight Compute</strong> (<code>hardware_case.py</code>), profiling only the same window</td>
+  <td>the same binary and case; metrics <code>dram__bytes_read.sum</code>, <code>dram__bytes_write.sum</code></td>
+  <td><code>hardware.raw</code> (CSV, one row per kernel × metric: 538 kernels), <code>hardware.tokens</code>, <code>hardware.status.json</code> (<code>kernels = expected_kernels = 538</code>, <code>native_output_match = true</code>)</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><strong>rsync node04 → node03</strong> (<code>trace_copy_node03.txt</code>)</td>
+  <td><code>traces/</code></td>
+  <td>identical copy; file count and byte total checked</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><strong>Accel-Sim</strong> <code>accel-sim.out -config gpgpusim.config -config trace.config -trace kernelslist_sim_&lt;ctx&gt;.g</code> (<code>simulate_case.py</code>), one run per CUDA context</td>
+  <td>kernel traces; V100 config (80 SMs; 32 memory partitions × 2 sub-partitions; L2 6 MiB = 64 × 96 KiB, 24-way, 128 B lines, 32 B sectors; clocks 1447 MHz core and L2, 850 MHz DRAM; HBM timing RCD = RP = 12)</td>
+  <td><code>simulation.log</code> (per-kernel and final stats, per-channel <code>n_req</code>); <code>dram.csv.gz</code> (<strong>2.0 GB, 198,329,649 controller packets</strong>), schema <code>sequence,core_cycle,partition,address_hex,write,bytes,access_type,sector_mask</code>; <code>simulation.status.json</code>. Checks: 538 of 538 kernels launched and completed, and per-channel <code>n_req</code> totals equal the exported packets. Wall time <strong>123,461 s (34.3 h)</strong></td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><strong>export_masked_sectors</strong> (<code>export_masked_sectors.cc</code>)</td>
+  <td><code>dram.csv.gz</code></td>
+  <td><code>masked.dram</code>: one little-endian u64 per 32 B sector, <code>((address &gt;&gt; 5) &lt;&lt; 1) + write</code>, <strong>198,646,449 sectors = 1.59 GB</strong>; <code>masked.dram.packed</code>: the same sectors with physical addresses from first-touch 2 MiB frame numbering; <code>conversion.json</code> (packet, read, write and byte totals). Invariants checked per row: sequence order, alignment, mask popcount = bytes / 32</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><strong>reconcile_case.py</strong> (and <code>kernel_read_gap.py</code> per kernel)</td>
+  <td><code>conversion.json</code>, <code>hardware.raw</code></td>
+  <td><code>validation.json</code>: model vs hardware read and write bytes and kernel counts. q7_32k: 6.343 GB simulated vs 7.509 GB measured reads (−15.5%), the flash-attention long-context case the report discusses; 16 of 20 workloads are within 3%</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td><strong>prepare_policy.py</strong></td>
+  <td><code>masked.dram</code>, <code>.packed</code>, tensor map</td>
+  <td><code>policy_source.json</code> (window: sectors 59,593,934–63,593,934 of 198,646,449, i.e. 4M from 30%); per-sector tensor class and expert features; <code>manifest.json</code> (tensor coverage; exclusions such as Region when coverage is below 50%)</td>
+</tr>
+<tr>
+  <td>10</td>
+  <td><strong>policy_grid.py</strong> (Ramulator 2.1, <code>HBM12</code> controller, <code>HBM2_2Gb</code>, <code>HBM2_1600Mbps</code>, FR-FCFS, all-bank refresh, 32 controllers)</td>
+  <td>the window × {packed, thp} × {256 B, 2 KiB interleave} × 10 mappings × 10 policies</td>
+  <td><code>results.json</code>: <strong>400 records</strong> <code>{mapping, placement, channel_interleave_bytes, reads, writes, mapper, policy, cycles, time_us, row_hit_rate, row_conflict_rate, read_forwarded, …}</code>; <code>&lt;pl&gt;_s&lt;shift&gt;_matrices.json</code> (searched XOR matrices); <code>*.ranges</code> (2 MiB frame → class W/K/O); <code>complete.json</code> (<code>passed</code>, <code>replays: 400</code>). Asserts: reads and writes equal the trace's, every read served or forwarded, every remap injective</td>
+</tr>
+<tr>
+  <td>11</td>
+  <td><strong>ds3_cross.py</strong> (DRAMsim3 HBM2, matched timings)</td>
+  <td>the same transformed windows</td>
+  <td><code>ds3_&lt;pl&gt;_s&lt;shift&gt;_&lt;mapping&gt;/{OPEN_PAGE,CLOSE_PAGE}/dramsim3.json.gz</code>; <code>dramsim3_results.json</code>: <strong>80 records</strong> with cycles, row hit and measured read latency including queueing</td>
+</tr>
+<tr>
+  <td>12</td>
+  <td><strong>holdout.py</strong></td>
+  <td>full streams</td>
+  <td>masks fitted at 30% applied at 10% and 70%, vs refitted: <code>holdout/*.json</code> (1,296 replays in all)</td>
+</tr>
+<tr>
+  <td>13</td>
+  <td><strong>xworkload.py</strong></td>
+  <td>all 35 windows</td>
+  <td>one fixed mask (trained on q7_32k, q30_32k, or the pooled 32k windows) applied everywhere: <code>xworkload/results.json</code> (3,640 replays)</td>
+</tr>
+<tr>
+  <td>14</td>
+  <td><strong>hybrid.py</strong></td>
+  <td>all 35 windows, plus 44 held-out windows</td>
+  <td>the proposal (2 KiB interleave on KV pages, 256 B plus the pooled channel hash elsewhere): <code>hybrid/results.json</code> (700) and <code>hybrid/holdout_results.json</code> (440)</td>
+</tr>
+</tbody>
+</table></div>
+</section><section><h2 id="b-4-what-memory-looks-like">B.4 What memory looks like</h2>
+<p><img src="appendix/memory_gpu.png" alt="GPU memory: V100 HBM2 organisation, GPU virtual address map of the 7B 32k step, KV-cache layout and HBM2 address bit fields" /></p>
+<p><strong>(a) The real device and the models.</strong> The V100 has four HBM2 stacks of 4 GB, each with 8 channels: 32 channels on a 4096-bit bus. Accel-Sim models them as 32 memory partitions, each with two L2 sub-partitions. Ramulator models each channel as 2 pseudo-channels × 4 bank groups × 4 banks = 32 banks, 2^14 rows, and 1 KiB rows (32 sectors of 32 B). A row hit costs 12 memory cycles, a miss 24, a conflict 36.</p>
+<p><strong>(b) The GPU address space at the traced step</strong> (from <code>capture.tensors.tsv</code>, step 1):</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 3"><table>
+<thead>
+<tr>
+  <th>Class</th>
+  <th>Tensors</th>
+  <th>Bytes</th>
+  <th>Virtual span</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>weights</td>
+  <td>339</td>
+  <td>4,460 MiB</td>
+  <td>5,162 MiB starting at <code>0x148448000000</code></td>
+</tr>
+<tr>
+  <td>activations (named graph tensors)</td>
+  <td>21</td>
+  <td>0.3 MiB</td>
+  <td>scattered around the KV block</td>
+</tr>
+<tr>
+  <td>KV cache</td>
+  <td>56</td>
+  <td>1,792 MiB</td>
+  <td>one contiguous block at <code>0x1485f4000000</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The KV cache has the same shape as on the CPU: K and V alternate per layer, each 512 × 32,768 f16 = 32 MiB. Weight bytes are identical to the CPU run (the same GGUF).</p>
+<p><strong>(c) Physical placement and address bits.</strong> Sectors are placed on 2 MiB pages:</p>
+<ul>
+<li><strong>packed</strong>: frames numbered in first-touch order over the whole stream (frozen, not re-packed per window).</li>
+<li><strong>thp</strong>: those frames permuted randomly over 8,192 frames of 16 GB (seed 1).</li>
+</ul>
+<p>The 34-bit physical address is then cut into: 32 B sector offset, column (5 bits, split around the channel field), channel (5 bits), bank (5 bits), row (14 bits).</p>
+<p><strong>Interleave.</strong> The channel field sits at bit 8 for the default <strong>256 B interleave</strong>, or at bit 11 for <strong>2 KiB</strong>. With 2 KiB, each 2 KiB chunk stays in one channel: a full 1 KiB row in each of two banks. In a 2 MiB page, bits 0–20 never change, so a mapping that permutes bits below 21 keeps every page in place.</p>
+<p><strong>The hybrid proposal</strong> uses exactly that. On pages that hold mostly KV cache it permutes bits 8–15 into the 2 KiB layout; everywhere else it keeps 256 B and applies the fixed pooled channel hash. KV and weights never share a 2 MiB page: the KV-page share equals the KV-sector share in all 35 windows.</p>
+</section><section><h2 id="b-5-terminal-captures">B.5 Terminal captures</h2>
+<p>These are real sessions captured on 2026-12-03, then drawn as terminal windows by <code>docs/appendix/term2png.py</code>; the text is the unedited command output, and only <code>srun</code> queue messages were dropped. &quot;laptop&quot; sessions read the <code>cluster-data/</code> copy that the cluster publishes; node03 sessions read the kernel traces and simulator outputs still on its <code>/scratch</code>.</p>
+<p><strong>B-1. The capture GPU.</strong> Model, memory, clocks, ECC and driver from <code>nvidia-smi</code> on node04.</p>
+<p><img src="appendix/term_gpu_hardware.png" alt="nvidia-smi on node04" /></p>
+<p><strong>B-2. Output-identity and hardware gates for q7_32k.</strong> The generated tokens from the native run, the NVBit capture and the Nsight run are identical. Nsight saw the same 538 kernels. Simulated vs measured DRAM reads differ by −15.5% for this long-context case.</p>
+<p><img src="appendix/term_gpu_validation.png" alt="token identity and validation for q7_32k" /></p>
+<p><strong>B-3. NVBit kernel traces.</strong></p>
+<ul>
+<li>The window holds 538 compressed kernel traces, 15 GB in all.</li>
+<li><code>kernelslist.g</code> gives their launch order.</li>
+<li>The first kernel, <code>rms_norm_f32</code>, starts with its header.</li>
+<li>Its first global loads (<code>LDG.E.128</code>) show PC <code>0410</code>, the full active mask <code>ffffffff</code>, and the per-thread addresses in base + stride form (base <code>0x1485d8e04400</code>, stride 16 B).</li>
+</ul>
+<p><img src="appendix/term_gpu_nvbit.png" alt="NVBit trace files and contents" /></p>
+<p><strong>B-4. Accel-Sim configuration and its DRAM export.</strong></p>
+<ul>
+<li>The V100 config: 80 SMs, 32 memory partitions with 2 sub-partitions each, clocks, L2 geometry.</li>
+<li>The export sizes.</li>
+<li>The first rows of <code>dram.csv.gz</code>: four 32 B sectors of one 128 B line, sent to partition 27 within 5 cycles.</li>
+<li>The same requests in <code>masked.dram</code>. For example <code>0x1485d8e01780 &gt;&gt; 5 &lt;&lt; 1 = 0x1485d8e0178</code>.</li>
+</ul>
+<p><img src="appendix/term_gpu_accelsim.png" alt="Accel-Sim config and DRAM export" /></p>
+<p><strong>B-5. Ramulator grid results for the q7_32k window</strong> (THP placement). With a 256 B interleave the channel hash cuts cycles from 454,906 to 350,034 (−23%). A 2 KiB interleave gives 291,165 (−36%) while row hit falls from 0.883 to 0.851: the gain is channel parallelism, not row locality. Closed page is slower than open in every row. The hybrid, which applies the 2 KiB layout only to KV pages, gives −39% on this workload (report section 7.3). The KV-cache frame range comes from the <code>.ranges</code> file the Region policy uses.</p>
+<p><img src="appendix/term_gpu_replay.png" alt="Ramulator HBM2 grid results for q7_32k" /></p>
+</section><section><h2 id="b-6-experiment-inventory">B.6 Experiment inventory</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 4"><table>
+<thead>
+<tr>
+  <th>Group</th>
+  <th>Count</th>
+  <th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Workloads (0.5B, 7B, 30B-A3B MoE on two GPUs)</td>
+  <td>20, giving 29 GPU contexts</td>
+  <td><code>cluster-data/results/gpu/campaign_20261120/runs/</code></td>
+</tr>
+<tr>
+  <td>Small-model control captures (gem5-matched)</td>
+  <td>6 validated (of 8 attempted; the two tinymoe4 runs have no validation)</td>
+  <td><code>runs/g5_*</code></td>
+</tr>
+<tr>
+  <td>GPU windows replayed</td>
+  <td>35 (29 + 6)</td>
+  <td></td>
+</tr>
+<tr>
+  <td>Mapping × policy grid</td>
+  <td>15,284 Ramulator replays</td>
+  <td><code>runs/*/ctx_*/policy_grid/results.json</code></td>
+</tr>
+<tr>
+  <td>DRAMsim3 latency check</td>
+  <td>3,064</td>
+  <td><code>runs/*/ctx_*/policy_grid/dramsim3_results.json</code></td>
+</tr>
+<tr>
+  <td>Proposal tests</td>
+  <td>6,076: 3,640 one-mask, 1,296 held-out, 1,140 hybrid</td>
+  <td><code>xworkload/</code>, <code>holdout/</code>, <code>hybrid/</code></td>
+</tr>
+<tr>
+  <td><strong>Total GPU replays</strong></td>
+  <td><strong>24,424</strong></td>
+  <td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Per-workload validation (kernels, read and write error against Nsight, token identity) is in report section 4.3. The proposal tables are in <code>analysis/gpu/proposal.md</code>.</p>
+</section></main><footer><div style="max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)">Generated from <code>docs/APPENDIX_B_GPU.md</code> by <code>docs/build_report_html.py</code>. Companion pages: <a href="AMCAS_REPORT.html">final report</a>, <a href="APPENDIX_A_CPU.html">Appendix A (CPU)</a>, <a href="APPENDIX_B_GPU.html">Appendix B (GPU)</a>, <a href="experiments.html">experiment tables</a>.</div></footer></body></html>
