@@ -1,7 +1,7 @@
 # Presentation deck (source copy)
 
 Source of the final presentation, copied on 2026-12-03 from the claude.ai Slides artifact
-(https://claude.ai/artifact/U5sz789oAibobR5TZw2wtY, version 1796318742-31b5). The artifact is the live, editable copy;
+(https://claude.ai/artifact/U5sz789oAibobR5TZw2wtY, version 1796319399-c352). The artifact is the live, editable copy;
 this folder is a snapshot for the repository.
 
 - `deck.json`: slide order, sections (problem, pipelines, results, appendix), fonts.
