@@ -1,0 +1,19 @@
+<section id="thanks" class="dark" data-transition="magic">
+<div class="tygrid">
+<div class="tyleft">
+<p class="eyebrow ondark">08 · THANK YOU</p>
+<div class="spacer"></div>
+<h2 class="thanks rise" style="--i:0">Thank you</h2>
+<p class="thanksq rise" style="--i:1">Questions welcome.</p>
+<div class="spacer"></div>
+<p class="byline">Aditya Samineni (2026701023) · Prasanna N R (2024102056)</p>
+</div>
+<div class="tyright">
+<p class="fdlabel rise" style="--i:2">POSSIBLE FUTURE WORK</p>
+<div class="typt rise" style="--i:3"><div class="tynum"><p class="tynumt">1</p></div><div><p class="tyh">DDR4 / DDR5 traces with a DIMM interposer</p><p class="tyb">Probe between the DIMM and its slot to record the real commands, with bank and row.</p></div></div>
+<div class="typt rise" style="--i:4"><div class="tynum"><p class="tynumt">2</p></div><div><p class="tyh">HAL drivers</p><p class="tyb">Log physical pages and memory-controller counters from the driver layer.</p></div></div>
+<div class="typt rise" style="--i:5"><div><p class="tyh">Capture, don't model</p><p class="tyb">these would capture the real memory requests instead of modelling placement and mapping.</p></div></div>
+</div>
+</div>
+<aside>Thank you, and we are happy to take questions. Every DRAM number in this talk comes from simulators fed with validated traces, with physical placement and the address mapping modelled. Two things could replace the modelling with capture. First, a DDR4 or DDR5 DIMM interposer with a protocol analyzer records the commands the memory controller actually sends, with bank and row, so row-buffer hits are measured and the real address hash becomes visible. Second, HAL or kernel drivers can log physical page placement and read the memory controller's per-channel and per-bank counters. Together they would let us capture the real memory requests instead of modelling them.</aside>
+</section>

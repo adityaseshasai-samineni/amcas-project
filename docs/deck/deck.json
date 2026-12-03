@@ -1,0 +1,64 @@
+{
+  "v": 5,
+  "attachments": {},
+  "cover": "cover",
+  "createdOnFiles": {
+    "at": "2026-12-03T05:45:28Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "faces": {
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+    },
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap"
+    }
+  },
+  "format": {
+    "shared": [
+      "project/deck.css"
+    ],
+    "v": 1
+  },
+  "lists": "css",
+  "order": [
+    "cover",
+    "problem",
+    "primer",
+    "cpu",
+    "gpu",
+    "matrix",
+    "results",
+    "conclusions",
+    "thanks",
+    "apxcpu",
+    "apxcpumem",
+    "apxcputerm",
+    "apxgpu",
+    "apxgpumem",
+    "apxgputerm",
+    "apxcost"
+  ],
+  "sections": {
+    "s1": {
+      "description": "The problem and what it asks for",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "How the CPU and GPU experiments were run",
+      "start": "cpu"
+    },
+    "s3": {
+      "description": "Results, observations and conclusions",
+      "start": "results"
+    },
+    "s4": {
+      "description": "Appendix slides",
+      "start": "apxcpu"
+    }
+  },
+  "title": "AMCAS \u2014 DRAM Mapping for LLM Inference"
+}

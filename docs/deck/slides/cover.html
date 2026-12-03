@@ -1,0 +1,13 @@
+<section id="cover" class="dark" data-transition="magic">
+<p class="eyebrow ondark">AMCAS · FINAL PRESENTATION · DECEMBER 2026</p>
+<h1 class="covertitle">DRAM address mapping and row-buffer policy for LLM inference</h1>
+<p class="coverlede">A trace-driven study of transformer attention and mixture-of-experts traffic at the memory controller, on CPU DDR4/DDR5 and GPU HBM2, ending in one proposed mapping per platform.</p>
+<div class="spacer"></div>
+<div class="statrow">
+<div class="stat rise" style="--i:1"><p class="statnum">20 / 20</p><p class="statlab">GPU workloads validated against Nsight on a real V100</p></div>
+<div class="stat rise" style="--i:2"><p class="statnum">−16.7%</p><p class="statlab">DRAM cycles, CPU XOR bank hash, Qwen2.5-7B at 32k (DDR5)</p></div>
+<div class="stat rise" style="--i:3"><p class="statnum">−39 to −47%</p><p class="statlab">DRAM cycles, GPU hybrid interleave on KV-heavy decode (HBM2)</p></div>
+</div>
+<p class="byline">Aditya Samineni (2026701023) · Prasanna N R (2024102056)</p>
+<aside>AMCAS studies how LLM inference traffic behaves at the DRAM controller and which address mapping and row-buffer policy suit it. We captured real llama.cpp inference on a Xeon CPU and a V100 GPU, replayed the DRAM request streams through Ramulator 2.1 and DRAMsim3 under many mappings and page policies, and ended with one proposal per platform. The three numbers: every GPU workload passed validation against the real hardware; the CPU proposal cuts DRAM cycles by 16.7% on 7B at 32k context; the GPU proposal cuts them by 39–47% where the KV cache dominates.</aside>
+</section>

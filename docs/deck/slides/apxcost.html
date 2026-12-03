@@ -1,0 +1,29 @@
+<section id="apxcost" data-transition="magic">
+<p class="eyebrow">APPENDIX C · COST</p>
+<h2 class="atitle">Typical trace sizes and simulation times</h2>
+<div class="lkey rise" style="--i:0"><p class="lk"><span class="lsw c"></span>CPU</p><p class="lk"><span class="lsw g"></span>GPU</p><p class="lk">bar = range over all runs · dot = the case named · log scales</p></div>
+<div class="lcols">
+<div>
+<p class="cmplabel">TRACE AND STREAM SIZES</p>
+<div class="lrow rise" style="--i:1"><div class="lhead"><p class="lname">CPU raw trace, 1 step</p><p class="lval"><b>16 GB</b> (7B 4×8k) · 0.5–100 GB</p></div><div class="ltrack"><div class="lrange c" style="left:436px; width:364px"></div><div class="ldot c" style="left:659px"></div></div></div>
+<div class="lrow rise" style="--i:2"><div class="lhead"><p class="lname">CPU LLC-miss stream</p><p class="lval"><b>619 MB</b> (7B 32k) · from 281 MB</p></div><div class="ltrack"><div class="lrange c" style="left:392px; width:55px"></div><div class="ldot c" style="left:433px"></div></div></div>
+<div class="lrow rise" style="--i:3"><div class="lhead"><p class="lname">GPU NVBit kernel traces</p><p class="lval"><b>16 GB</b> (7B 32k) · 0.1–68 GB</p></div><div class="ltrack"><div class="lrange g" style="left:333px; width:441px"></div><div class="ldot g" style="left:659px"></div></div></div>
+<div class="lrow rise" style="--i:4"><div class="lhead"><p class="lname">GPU DRAM request export</p><p class="lval"><b>2.0 GB</b> (7B 32k) · to 6 GB</p></div><div class="ltrack"><div class="lrange g" style="left:106px; width:498px"></div><div class="ldot g" style="left:516px"></div></div></div>
+<div class="lrow rise" style="--i:5"><div class="lhead"><p class="lname">GPU sector stream</p><p class="lval"><b>1.6 GB</b> (7B 32k) · to 4.6 GB</p></div><div class="ltrack"><div class="lrange g" style="left:96px; width:490px"></div><div class="ldot g" style="left:498px"></div></div></div>
+<div class="laxis"><p class="ltick" style="left:0px">1 MB</p><p class="ltick" style="left:160px">10 MB</p><p class="ltick" style="left:320px">100 MB</p><p class="ltick" style="left:480px">1 GB</p><p class="ltick" style="left:640px">10 GB</p><p class="ltick" style="left:800px">100 GB</p></div>
+</div>
+<div>
+<p class="cmplabel">WALL-CLOCK TIME PER JOB</p>
+<div class="lrow rise" style="--i:8"><div class="lhead"><p class="lname">CPU capture job</p><p class="lval"><b>4.7 h</b> (7B 32k) · 15 min–10 h</p></div><div class="ltrack"><div class="lrange c" style="left:434px; width:242px"></div><div class="ldot c" style="left:611px"></div></div></div>
+<div class="lrow rise" style="--i:9"><div class="lhead"><p class="lname">CPU drcachesim, 1 window</p><p class="lval"><b>113 s</b> (0.5B step) · to 44 min</p></div><div class="ltrack"><div class="lrange c" style="left:303px; width:202px"></div><div class="ldot c" style="left:289px"></div></div></div>
+<div class="lrow rise" style="--i:10"><div class="lhead"><p class="lname">CPU Ramulator grid job</p><p class="lval">4 jobs · 0.8–4.3 h each</p></div><div class="ltrack"><div class="lrange c" style="left:509px; width:110px"></div></div></div>
+<div class="lrow rise" style="--i:11"><div class="lhead"><p class="lname">GPU capture, native + NVBit</p><p class="lval"><b>3.5 h</b> (7B 32k) · to 21 h</p></div><div class="ltrack"><div class="lrange g" style="left:324px; width:396px"></div><div class="ldot g" style="left:593px"></div></div></div>
+<div class="lrow rise" style="--i:12"><div class="lhead"><p class="lname">GPU Nsight reference</p><p class="lval"><b>30 s</b> (7B 32k) · 6 s–2 min</p></div><div class="ltrack"><div class="lrange g" style="left:115px; width:193px"></div><div class="ldot g" style="left:204px"></div></div></div>
+<div class="lrow rise" style="--i:13"><div class="lhead"><p class="lname">GPU Accel-Sim, 1 context</p><p class="lval"><b>34 h</b> (7B 32k) · to 53 h</p></div><div class="ltrack"><div class="lrange g" style="left:434px; width:346px"></div><div class="ldot g" style="left:738px"></div></div></div>
+<div class="lrow rise" style="--i:14"><div class="lhead"><p class="lname">GPU grid, 480 replays</p><p class="lval"><b>3.9 h</b> (7B 32k) · 0.4–4.3 h</p></div><div class="ltrack"><div class="lrange g" style="left:473px; width:146px"></div><div class="ldot g" style="left:599px"></div></div></div>
+<div class="laxis"><p class="ltick" style="left:0px">1 s</p><p class="ltick" style="left:263px">1 min</p><p class="ltick" style="left:526px">1 h</p><p class="ltick" style="left:729px">1 day</p></div>
+</div>
+</div>
+<p class="lfoot rise" style="--i:16">Every replay window is 4M requests (128 MB of GPU or 256 MB of CPU traffic). Totals: <b>552 h</b> of Accel-Sim over 24 jobs and <b>134 h</b> of GPU grid replays (node03); the CPU main grid took <b>9.5 h</b>.</p>
+<aside>How big the traces get and how long things take, on log scales. Bars are the range over all runs; the dot is the case named next to each value, mostly the 7B 32k case used throughout. Sizes: a raw DynamoRIO trace of one decode step is half a gigabyte for the 0.5B model and up to about 100 GB for the 30B with four 32k sequences; the CPU miss stream for 7B 32k is 619 MB. On the GPU the NVBit kernel traces range from 0.1 to 68 GB, 16 GB for 7B 32k; the DRAM request export is up to 6 GB and the sector stream up to 4.6 GB. Every replay uses a window of 4 million requests: 128 MB of traffic on the GPU, 256 MB on the CPU. Times: a CPU capture job takes 15 minutes to 10 hours; the GPU capture 3 minutes to 21 hours; Nsight under two minutes; Accel-Sim is the bottleneck at up to 53 hours per context, 34 hours for 7B 32k and 552 hours in all; each GPU grid of 480 replays takes about 4 hours. Sources: du on node03, the run status files and Slurm sacct.</aside>
+</section>

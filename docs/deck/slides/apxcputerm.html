@@ -1,0 +1,12 @@
+<section id="apxcputerm" class="dark" data-transition="magic">
+<p class="eyebrow ondark">APPENDIX A3 · CPU TERMINAL</p>
+<h2 class="atitle" style="color:#F4F1E8">CPU: the 7B 32k step, straight from the terminal</h2>
+<div class="shots">
+<div>
+<p class="shotcap rise" style="--i:0; color:#C9DDD8"><b style="color:#F2B279">Capture:</b> step times, LLC stats, misses, tensor map</p><img class="shot rise" style="--i:1" src="/_blob/8f1dc7bd7ebda0f0ef8658a10b3e8a51" alt="terminal: 7B 32k step timestamps, drcachesim LLC statistics, miss stream and tensor map">
+</div>
+<div>
+<p class="shotcap rise" style="--i:2; color:#C9DDD8"><b style="color:#F2B279">Replay:</b> window, XOR search, Ramulator results</p><img class="shot rise" style="--i:3; width:700px" src="/_blob/5c6073e2d4030657fecfea191c318294" alt="terminal: grid window and searched XOR, Ramulator results for THP on DDR4 and DDR5">
+<p class="shotcap rise" style="--i:4; color:#C9DDD8"><b style="color:#F2B279">Machine:</b> lscpu, NUMA and DIMMs on node01</p><img class="shot rise" style="--i:5; width:700px" src="/_blob/a7a107eb70dcea588fd8e64e8d57a2e8" alt="terminal: node01 lscpu, numactl and EDAC DIMM list">
+</div>
+</div><aside>Real terminal output, captured on 3 December 2026 and drawn as terminal windows; only Slurm queue messages were dropped. Left: the 7B 32k capture. The step file shows the 17 llama_process calls; DynamoRIO attached only for call 16, the first decode step; the simulated 22 MiB LLC missed 179 million times; each miss is a line of thread, PC and address; the tensor map gives every tensor's address and size. Right, top: grid_gen picked a 4-million-read window and searched the XOR mask; Ramulator then shows, on DDR5 with 2 MiB pages, cycles falling from 4.71 to 3.95 million with the XOR hash (minus 16 percent) and row hit rising from 0.88 to 0.96. Right, bottom: node01's CPU, caches and DIMMs.</aside></section>

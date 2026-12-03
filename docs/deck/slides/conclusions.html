@@ -1,0 +1,29 @@
+<section id="conclusions" class="mist" data-transition="magic">
+<p class="eyebrow">07 · OBSERVATIONS AND CONCLUSIONS</p>
+<h2 class="title">KV layout is the problem; mapping is the fix</h2>
+<div class="ocgrid">
+<ol class="obs rise" style="--i:0">
+<li><b>Decode sweeps the weights.</b> Each token reads about the whole model (7B: 4.40 GB); weight streams already hit 0.96–0.98.</li>
+<li><b>The KV cache dominates long context:</b> 61% of 7B reads at 32k on the CPU, up to 99.7% of a GPU window at 4 × 32k.</li>
+<li><b>On DDR, KV heads collide in banks.</b> Power-of-two K/V strides share bank bits; row hit falls to 0.80–0.86 at 32k.</li>
+<li><b>On HBM2, row hit is not the bottleneck</b> (already 0.72–0.91). KV piles onto few channels; spreading it is the win.</li>
+<li><b>Page policy barely matters.</b> Best non-open policy: 0.968 of open on CPU; close page loses on every GPU window.</li>
+<li><b>MoE routing is served by the defaults.</b> Expert-aware mapping is within 1% of default; GPU MoE gains 0.4–11%.</li>
+<li><b>No single interleave fits all.</b> 2 KiB helps KV streams but is neutral to 40% worse elsewhere, hence the hybrid.</li>
+</ol>
+<div class="concl rise" style="--i:1">
+<p class="conclh">Conclusions</p>
+<p class="cl"><b>Mapping is the lever, not page policy.</b> Keep open page, plus a 256-cycle timeout on the GPU.</p>
+<p class="cl"><b>CPU: one global XOR bank hash</b> (5–6 XOR gates): −16.7% (7B) and −22.4% (30B) cycles at 32k, never worse.</p>
+<p class="cl"><b>GPU: hybrid interleave.</b> KV pages at 2 KiB, others 256 B + channel hash: −39 to −47% on KV-heavy decode, −8.2% overall.</p>
+<p class="cl"><b>One root cause:</b> the KV cache’s power-of-two layout meets a mapping built for sequential streams.</p>
+</div>
+</div>
+<div class="caveats rise" style="--i:2">
+<p class="cavh">Caveats</p>
+<p class="cav">Gains are DRAM service time, not token latency; GPU per-request latency rises with queueing.</p>
+<p class="cav">Qwen 0.5B at 32k runs 37% slower on GPU; a K-row size gate fixes it but was chosen post hoc.</p>
+<p class="cav">The GPU model under-counts KV re-reads by 9–30%, so the KV gains are conservative.</p>
+</div>
+<aside>Seven observations. Decode is a sweep over the weights, which the default mapping already serves well. At long context the KV cache becomes most of the traffic, and llama.cpp stores each KV head at power-of-two strides. On DDR those heads land in the same banks and conflict; an XOR bank hash spreads them and lifts row hit from about 0.85 to 0.95. On HBM2 the row hit is already high and is not the bottleneck: the KV stream concentrates on a few channels, so the fix is a coarser 2 KiB interleave for KV pages only, which lowers row hit but nearly halves service time. Page policy barely matters on either platform, and MoE expert routing needs no special mapping. Caveats: the improvements are DRAM service time from open-loop replay; the GPU latency measured by DRAMsim3 rises under saturation because it is mostly queueing. The 0.5B model at 32k is the one failure: its K row is 256 B, so a 2 KiB unit holds 8 tokens instead of 2. A size gate fixes it (0.909 overall, worst 1.025) but was chosen after seeing that case. Finally, Accel-Sim under-counts flash attention’s KV re-reads, so the real KV traffic, and likely the gain, is larger.</aside>
+</section>

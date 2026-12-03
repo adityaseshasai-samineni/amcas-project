@@ -1,0 +1,35 @@
+<section id="gpu" data-transition="magic">
+<p class="eyebrow">04 · EXPERIMENT PIPELINE · GPU</p>
+<h2 class="title">GPU pipeline: V100, NVBit, Accel-Sim, HBM2</h2>
+<!-- labels y0 | row0 top 50: N 0, T 344, S 688, X 1032, G 1376 | row1 top 280: H 344, R 688, legend 1032, P 1376 (boxes 288x170) -->
+<div class="flowhost rise" style="--i:0; height:450px">
+<p class="stagelab" style="left:0px; top:0px; width:632px">A · CAPTURE · 2× V100</p>
+<p class="stagelab" style="left:688px; top:0px; width:632px">B · SIMULATE</p>
+<p class="stagelab" style="left:1376px; top:0px; width:288px">C–D · REPLAY</p>
+<div class="node" style="left:0px; top:50px; width:288px; height:170px"><p class="nt">Native run</p><p class="nb">one decode step in a profiler window</p></div>
+<div class="node" style="left:344px; top:50px; width:288px; height:170px"><p class="nt">NVBit trace</p><p class="nb">SASS trace with every thread’s address</p></div>
+<div class="node gate" style="left:344px; top:280px; width:288px; height:170px"><p class="nt">Nsight Compute</p><p class="nb">real DRAM bytes per kernel, same window</p></div>
+<div class="node" style="left:688px; top:50px; width:288px; height:170px"><p class="nt">Accel-Sim V100</p><p class="nb">80 SMs, 6 MB L2, 32 channels; exports L2→DRAM</p></div>
+<div class="node gate" style="left:688px; top:280px; width:288px; height:170px"><p class="nt">Reconcile</p><p class="nb">simulated vs measured bytes, per kernel</p></div>
+<div class="node" style="left:1032px; top:50px; width:288px; height:170px"><p class="nt">Sector export</p><p class="nb">32 B sectors on 2 MiB pages, packed / THP</p></div>
+<div class="node" style="left:1376px; top:50px; width:288px; height:170px"><p class="nt">Mapping grid</p><p class="nb">Ramulator 2.1 + DRAMsim3, 128 MB window</p></div>
+<div class="node end" style="left:1376px; top:280px; width:288px; height:170px"><p class="nt inv">Proposal tests</p><p class="nb inv">held-out windows, fixed mask, hybrid</p></div>
+<p class="legend" style="left:1032px; top:300px; width:288px">Orange boxes: checks against the real V100</p>
+<x-connector class="flow" x1="288" y1="135" x2="344" y2="135"></x-connector>
+<x-connector class="flow" x1="632" y1="135" x2="688" y2="135"></x-connector>
+<x-connector class="flow" x1="976" y1="135" x2="1032" y2="135"></x-connector>
+<x-connector class="flow" x1="1320" y1="135" x2="1376" y2="135"></x-connector>
+<x-connector class="flow" x1="1520" y1="220" x2="1520" y2="280"></x-connector>
+<x-connector class="flow" x1="144" y1="220" x2="344" y2="365" route="vh"></x-connector>
+<x-connector class="flow" x1="632" y1="365" x2="688" y2="365"></x-connector>
+<x-connector class="flow" x1="832" y1="220" x2="832" y2="280"></x-connector>
+</div>
+<div class="strip">
+<div class="cell rise" style="--i:1"><p class="cellnum">20</p><p class="celllab">workloads: 0.5B, 7B, 30B-A3B MoE on 2 GPUs</p></div>
+<div class="cell rise" style="--i:2"><p class="cellnum">35</p><p class="celllab">GPU windows: 29 from workloads, 6 controls</p></div>
+<div class="cell rise" style="--i:3"><p class="cellnum">24,424</p><p class="celllab">simulated DRAM replays</p></div>
+<div class="cell rise" style="--i:4"><p class="cellnum">20 / 20</p><p class="celllab">token-identical; kernel count = Nsight</p></div>
+<div class="cell rise" style="--i:5"><p class="cellnum">16 / 20</p><p class="celllab">DRAM reads within 3% of the real V100</p></div>
+</div>
+<aside>The GPU route, left to right. Capture on node04: our llama.cpp driver brackets one decode step with the CUDA profiler; NVBit records a full SASS trace of every kernel in that window; Nsight Compute measures real DRAM bytes per kernel for the same step. Native, traced and profiled runs must produce byte-identical tokens. Simulate on node03: Accel-Sim re-executes every warp instruction with the validated V100 model; our patch exports every L2-to-DRAM request, which we split into 32-byte sectors and place on 2 MiB pages, packed or THP. The two orange boxes are the checks against hardware: simulated bytes are reconciled with Nsight per workload and per kernel. Replay: a 4-million-sector window from each context goes through Ramulator 2.1 (32 HBM2 controllers) and DRAMsim3 under every mapping and policy, and the proposal is then tested without in-sample fitting: masks moved to other stream positions, one fixed mask for every workload, and the hybrid interleave on all 35 windows plus 44 held-out windows. Reads match Nsight within 3% in 16 of 20 workloads; the exception is flash attention’s KV re-reads on long context, which the simulator under-counts.</aside>
+</section>

@@ -1,0 +1,17 @@
+<section id="apxcpu" data-transition="magic">
+<p class="eyebrow">APPENDIX A1 · CPU</p>
+<h2 class="atitle">CPU: the hardware, and what each tool takes in and gives out</h2>
+<div class="hwstrip">
+<div class="hw rise" style="--i:0"><p class="hwh">node01 · native runs, main replays</p><p class="hwb">2× Xeon Gold 6226R, 32 cores, 22 MiB L3 per socket, 512 GB DDR4 in 12 channels</p></div>
+<div class="hw rise" style="--i:1"><p class="hwh">node03 · burst captures, replays</p><p class="hwb">4× Xeon Gold 6226, 48 cores, 19 MiB L3 per socket, 187 GiB DDR4</p></div>
+<div class="hw rise" style="--i:2"><p class="hwh">node06 · the 7B 32k capture</p><p class="hwb">2× Xeon Gold 5317, 24 cores, 18 MiB L3 per socket, 512 GB; same AVX-512</p></div>
+</div>
+<div class="iorow"><p class="iohd">TOOL</p><p class="iohd">INPUT</p><p class="iohd">OUTPUT (7B, 32K EXAMPLE)</p></div>
+<div class="iorow rise" style="--i:3"><p class="iot">llama.cpp + decode_stamp</p><p class="ioc">GGUF model, 31,001-token prompt, 4 threads</p><p class="ioc">generated text; start and end time of every step</p></div>
+<div class="iorow rise" style="--i:4"><p class="iot">DynamoRIO memtrace</p><p class="ioc">same binary, attached for one decode step</p><p class="ioc">raw trace (<b>0.5–100 GB</b> per step); map of 414 tensors</p></div>
+<div class="iorow rise" style="--i:5"><p class="iot">drraw2trace, record_filter</p><p class="ioc">raw trace, step times</p><p class="ioc">gzip trace per thread, cut into step windows</p></div>
+<div class="iorow rise" style="--i:6"><p class="iot">drcachesim</p><p class="ioc">one step, 4 cores, 22 MiB 11-way LLC</p><p class="ioc">LLC stats; miss stream: <b>179 M misses, 619 MB</b></p></div>
+<div class="iorow rise" style="--i:7"><p class="iot">drmiss_export.py</p><p class="ioc">miss stream + tensor map</p><p class="ioc">KV cache <b>61.5%</b>, weights 38.1% of DRAM reads</p></div>
+<div class="iorow rise" style="--i:8"><p class="iot">grid_gen.py</p><p class="ioc">4M-read window; placement; DRAM type</p><p class="ioc">request streams; searched XOR masks</p></div>
+<div class="iorow rise" style="--i:9"><p class="iot">Ramulator 2.1, DRAMsim3</p><p class="ioc">streams × 10 mappings × policies</p><p class="ioc">cycles, row hit, latency per replay</p></div>
+<aside>CPU appendix, slide 1. Top: the three nodes the CPU work ran on, as read from lscpu, numactl and EDAC on 3 December 2026. node01 has 16 DIMMs of 32 GB, so 512 GB, even though Slurm still lists 384 GB. Native benchmarks and most replays ran on node01; DynamoRIO captures ran on node01, node03 and node06 depending on free slots. The cache is simulated (22 MiB LLC), so the host CPU does not change the cache model. Below: each tool in order with its input and output, with numbers from the 7B 32k decode step: 414 tensors in the address map, 179 million LLC misses in a 619 MB miss file, KV cache 61.5% of DRAM reads. Raw DynamoRIO traces run from half a gigabyte for a 0.5B step to about 100 GB for a 30B batch of four 32k sequences. Full detail is in docs/APPENDIX_A_CPU.html.</aside></section>

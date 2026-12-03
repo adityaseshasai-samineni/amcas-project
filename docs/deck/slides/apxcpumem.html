@@ -1,0 +1,11 @@
+<section id="apxcpumem" class="mist" data-transition="magic">
+<p class="eyebrow">APPENDIX A2 · CPU MEMORY</p>
+<h2 class="atitle">What memory looks like on the CPU</h2>
+<div class="memgrid">
+<img class="memimg rise" style="--i:0; width:908px" src="/_blob/57aa60f36707e6871099ed427c166ce0" alt="node01 DIMM population, the 7B 32k process address map, the KV cache layout and the DDR4 and DDR5 address bit fields">
+<div>
+<div class="rise" style="--i:1"><p class="mkey">(a) The machine</p><p class="mnote">Per socket 2 controllers × 3 DDR4 channels, 8 × 32 GB DIMMs. We model one socket: 6 channels of DDR4-2933.</p></div>
+<div class="rise" style="--i:2"><p class="mkey">(b) The process at one step</p><p class="mnote">Weights <b>4,460 MiB</b>, KV cache <b>1,792 MiB</b> in one block, activations under 1 MiB.</p></div>
+<div class="rise" style="--i:3"><p class="mkey">KV cache</p><p class="mnote">K and V alternate per layer, 32 MiB each (32,768 tokens × 512 × f16). Each new token adds 57,344 B.</p></div>
+<div class="rise" style="--i:4"><p class="mkey">(c) Address bits</p><p class="mnote">DDR4: row 17 · bank 5 · column 7 · line 6. DDR5: 256 B over 16 sub-channels. The proposal XORs row bits into the bank bits.</p></div>
+</div></div><aside>CPU memory, from the outside in. Panel a is node01 as EDAC reports it: two sockets, each with two memory controllers of three DDR4 channels, 8 DIMMs of 32 GB per socket; the replay model takes one socket, six channels of DDR4-2933. Panel b is the virtual address space of llama.cpp at the traced 7B 32k decode step, drawn from the real tensor map: 4.46 GB of weights, a single 1.79 GB KV-cache block, and under a megabyte of named activations. The strip under it zooms into the KV cache: K and V alternate per layer, 32 MiB each, and every new token appends 57,344 bytes. Panel c shows how a physical address is cut into DRAM fields; the XOR proposal replaces each bank bit with itself XOR a few row bits.</aside></section>

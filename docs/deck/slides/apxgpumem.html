@@ -1,0 +1,11 @@
+<section id="apxgpumem" class="mist" data-transition="magic">
+<p class="eyebrow">APPENDIX B2 · GPU MEMORY</p>
+<h2 class="atitle">What memory looks like on the GPU</h2>
+<div class="memgrid">
+<img class="memimg rise" style="--i:0; width:706px" src="/_blob/d5d909b6356466a6ed01b70062f547a9" alt="V100 HBM2 organisation, the GPU address map of the 7B 32k step, the KV cache layout and the HBM2 address bit fields">
+<div>
+<div class="rise" style="--i:1"><p class="mkey">(a) The device</p><p class="mnote">4 HBM2 stacks × 8 channels = 32 channels. Each modelled as 32 banks, 1 KiB rows; hit / miss / conflict 12 / 24 / 36 cycles.</p></div>
+<div class="rise" style="--i:2"><p class="mkey">(b) GPU address space</p><p class="mnote">Same weights (<b>4,460 MiB</b>) and KV cache (<b>1,792 MiB</b>, one contiguous block) as on the CPU.</p></div>
+<div class="rise" style="--i:3"><p class="mkey">(c) 256 B vs 2 KiB</p><p class="mnote">Channel bits at bit 8 (default) or bit 11. A 2 KiB interleave keeps 2 KiB of KV in one channel.</p></div>
+<div class="rise" style="--i:4"><p class="mkey">The hybrid</p><p class="mnote">KV pages get 2 KiB, other pages 256 B plus a channel hash. Bits 8–15 permute inside 2 MiB pages, so pages never move.</p></div>
+</div></div><aside>GPU memory. Panel a: the V100 has four HBM2 stacks of eight channels; Accel-Sim models 32 memory partitions and Ramulator models each channel as 32 banks with 1 KiB rows, where a row hit costs 12 memory cycles, a miss 24 and a conflict 36. Panel b: the GPU address map of the traced 7B 32k step, the same 4.46 GB of weights and a single 1.79 GB KV-cache block. Panel c: the 34-bit physical address; with the default 256-byte interleave the channel field starts at bit 8, with 2 KiB at bit 11. The hybrid proposal uses the 2 KiB layout only on pages that hold KV cache, by permuting bits 8 to 15 inside each 2 MiB page, so no page moves.</aside></section>

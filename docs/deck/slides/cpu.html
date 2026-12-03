@@ -1,0 +1,27 @@
+<section id="cpu" class="mist" data-transition="magic">
+<p class="eyebrow">03 · EXPERIMENT PIPELINE · CPU</p>
+<h2 class="title">CPU pipeline: Xeon, DynamoRIO, DDR4/DDR5 replay</h2>
+<!-- C1 0,0,368,170  C2 432,0  C3 864,0  C4 1296,0 | C5 1296,240  C6 864,240  C7 432,240  C8 0,240 (all 368x170) -->
+<div class="flowhost rise" style="--i:0; height:410px">
+<div class="node" style="left:0px; top:0px; width:368px; height:170px"><p class="nt">1 · Native run</p><p class="nb">llama.cpp on Xeon 6226R (AVX-512); timestamps per token</p></div>
+<div class="node" style="left:432px; top:0px; width:368px; height:170px"><p class="nt">2 · Memory trace</p><p class="nb">DynamoRIO 11.3: every load and store, PC and address</p></div>
+<div class="node" style="left:864px; top:0px; width:368px; height:170px"><p class="nt">3 · Token windows</p><p class="nb">record_filter cuts each decode step; model loading dropped</p></div>
+<div class="node" style="left:1296px; top:0px; width:368px; height:170px"><p class="nt">4 · Cache model</p><p class="nb">drcachesim, 22 MiB LLC + stride prefetch; LLC misses out</p></div>
+<div class="node" style="left:1296px; top:240px; width:368px; height:170px"><p class="nt">5 · Attribution</p><p class="nb">tag weights, KV, experts; place on 4 KiB or 2 MiB pages</p></div>
+<div class="node" style="left:864px; top:240px; width:368px; height:170px"><p class="nt">6 · DRAM replay</p><p class="nb">Ramulator 2.1 + DRAMsim3, saturated and closed loop</p></div>
+<div class="node" style="left:432px; top:240px; width:368px; height:170px"><p class="nt">7 · Metrics</p><p class="nb">cycles, row hit / miss / conflict, latency vs default</p></div>
+<div class="node end" style="left:0px; top:240px; width:368px; height:170px"><p class="nt inv">8 · Proposal</p><p class="nb inv">XOR bank hash fitted on token 1, tested on token 2</p></div>
+<x-connector class="flow" x1="368" y1="85" x2="432" y2="85"></x-connector>
+<x-connector class="flow" x1="800" y1="85" x2="864" y2="85"></x-connector>
+<x-connector class="flow" x1="1232" y1="85" x2="1296" y2="85"></x-connector>
+<x-connector class="flow" x1="1480" y1="170" x2="1480" y2="240"></x-connector>
+<x-connector class="flow" x1="1296" y1="325" x2="1232" y2="325"></x-connector>
+<x-connector class="flow" x1="864" y1="325" x2="800" y2="325"></x-connector>
+<x-connector class="flow" x1="432" y1="325" x2="368" y2="325"></x-connector>
+</div>
+<div class="duo2">
+<div class="panel rise" style="--i:1"><h3 class="h3">Workloads</h3><p class="body">Qwen2.5-0.5B, Qwen2.5-7B and Qwen3-30B-A3B (128 experts, 8 active). Decode at short, 1k, 8k and 32k context; prefill; batches of 4 × 8k, 4 × 32k and 16 × 512.</p></div>
+<div class="panel rise" style="--i:2"><h3 class="h3">Validation</h3><p class="body">Traced output equals untraced output. DRAM reads per token match gem5 within 0.7%. KV writes are exactly 57,344 B per token (7B). Closed loop 26.2 vs 25.7 GB/s native.</p></div>
+</div>
+<aside>The CPU route traces full-size models on the cluster’s Xeon nodes, in eight steps. (1) llama.cpp runs natively with 4 threads; an LD_PRELOAD library logs the start and end of every decode step. (2) DynamoRIO records every load and store. (3) record_filter cuts the trace into one window per token using those timestamps, so model loading is excluded. (4) drcachesim replays each window through a cache hierarchy sized like the real node (22 MiB, 11-way LLC, stride prefetcher); only LLC misses and write-backs go on. (5) Each miss is attributed to a tensor class, and physical placement is modelled (packed, shuffled 4 KiB, or 2 MiB huge pages) because reading real physical addresses needs root. (6) The streams are replayed in Ramulator 2.1 and DRAMsim3, saturated and in a closed loop calibrated to native bandwidth. (7) Each replay reports cycles, row hit/miss/conflict and latency against the default mapping. (8) The proposed XOR bank hash is searched on one token and tested on the next. A gem5 pipeline on small models (10 runs) served as the validation reference.</aside>
+</section>

@@ -1,0 +1,23 @@
+<section id="problem" data-transition="magic">
+<p class="eyebrow">01 · PROBLEM STATEMENT</p>
+<h2 class="title">Which DRAM mapping suits LLM inference traffic?</h2>
+<div class="probgrid">
+<div>
+<div class="quote rise" style="--i:0">
+<p class="qtext">“Attention and MoE workloads produce access patterns very different from classical HPC (irregular gather over KV-cache, expert-routing indirection). Using DRAMSim/Ramulator, characterize row-buffer hit rates for representative traces and propose an address-interleaving or row-buffer management policy tuned for this access class.”</p>
+<p class="qsrc">Deliverable: trace-driven simulation study, proposed mapping policy, hit-rate/latency improvement numbers.</p>
+</div>
+<div class="rise" style="--i:1">
+<h3 class="h3">The gap in prior work</h3>
+<p class="body">Mapping schemes (bit reversal, GF(2) XOR hashes, HSRAI) and page policies (HAPPY) were never tested on transformer traffic, and the closest LLM memory study stops at the CPU caches. Nobody had measured LLM inference at the DRAM controller.</p>
+</div>
+</div>
+<div>
+<p class="colhead">ASKED FOR → DELIVERED</p>
+<div class="ask rise" style="--i:2"><p class="asktag">1 · Characterise row-buffer hit rates</p><p class="body">2 capture routes (DynamoRIO, NVBit + Accel-Sim)<br>5 models up to Qwen3-30B-A3B<br>decode to 4 × 32k context</p></div>
+<div class="ask rise" style="--i:3"><p class="asktag">2 · Propose a mapping or policy</p><p class="body">CPU: one global XOR bank hash.&nbsp;<br>GPU: a class-aware hybrid channel interleave.&nbsp;<br>Both keep open page.</p></div>
+<div class="ask rise" style="--i:4"><p class="asktag">3 · Quantify the improvement</p><p class="body">Cycles, row hit and latency vs the default and prior schemes (MOP4CLXOR, bit reversal, HAPPY, close page) in 24,000+ GPU replays plus CPU grids.</p></div>
+</div>
+</div>
+<aside>The problem statement asks for three things: characterise row-buffer hit rates for attention and MoE traces with DRAMsim and Ramulator, propose a mapping or row-buffer policy for this class, and report hit-rate and latency improvements. Prior DRAM mapping work (Shao and Davis bit reversal, GF(2) XOR mappings, HSRAI) and page policies like HAPPY were evaluated on HPC and SPEC-style workloads; the closest LLM memory characterisation (Banasik 2025) stops at the CPU caches. So the first job was to produce trustworthy DRAM-level traces of real LLM inference, which is what the next two slides describe.</aside>
+</section>

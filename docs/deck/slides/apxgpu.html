@@ -1,0 +1,17 @@
+<section id="apxgpu" data-transition="magic">
+<p class="eyebrow">APPENDIX B1 · GPU</p>
+<h2 class="atitle">GPU: the hardware, and what each tool takes in and gives out</h2>
+<div class="hwstrip">
+<div class="hw rise" style="--i:0"><p class="hwh">Tesla V100-PCIE-16GB (×2)</p><p class="hwb">80 SMs, 6 MiB L2, HBM2: 4 stacks, 32 channels, 898 GB/s peak, ECC on</p></div>
+<div class="hw rise" style="--i:1"><p class="hwh">Capture host</p><p class="hwb">2× Xeon Gold 6226R, 376 GiB, driver 580.65.06, CUDA 12.6</p></div>
+<div class="hw rise" style="--i:2"><p class="hwh">Simulation host</p><p class="hwb">4× Xeon Gold 6226, 187 GiB, 595 GB of scratch for traces</p></div>
+</div>
+<div class="iorow"><p class="iohd">TOOL</p><p class="iohd">INPUT</p><p class="iohd">OUTPUT (7B, 32K EXAMPLE)</p></div>
+<div class="iorow rise" style="--i:3"><p class="iot">llama-gpu-batch-v3</p><p class="ioc">GGUF model; case file: 1 sequence, 32k context</p><p class="ioc">token IDs, step times, tensor address map</p></div>
+<div class="iorow rise" style="--i:4"><p class="iot">NVBit + Accel-Sim tracer</p><p class="ioc">profiler window around one decode step</p><p class="ioc"><b>538 kernel traces, 16 GB</b> (every warp instruction and address)</p></div>
+<div class="iorow rise" style="--i:5"><p class="iot">Nsight Compute</p><p class="ioc">the same window on the real V100</p><p class="ioc">DRAM bytes read and written per kernel</p></div>
+<div class="iorow rise" style="--i:6"><p class="iot">Accel-Sim V100 + export</p><p class="ioc">kernel traces, V100 config</p><p class="ioc">every L2→DRAM request: <b>198 M, 2.0 GB</b> gzip</p></div>
+<div class="iorow rise" style="--i:7"><p class="iot">export_masked_sectors</p><p class="ioc">DRAM request export</p><p class="ioc">one 8-byte record per 32 B sector: <b>1.6 GB</b></p></div>
+<div class="iorow rise" style="--i:8"><p class="iot">policy_grid.py: Ramulator, DRAMsim3</p><p class="ioc">4M-sector window × placement × interleave</p><p class="ioc">400 + 80 replays: cycles, row hit, latency</p></div>
+<div class="iorow rise" style="--i:9"><p class="iot">holdout, xworkload, hybrid</p><p class="ioc">all 35 windows</p><p class="ioc">6,076 proposal-test replays</p></div>
+<aside>GPU appendix, slide 1. Top: the V100s (two on the capture node; read with nvidia-smi on 3 December 2026: 16 GB HBM2, 877 MHz memory clock, ECC enabled), and the two host machines. Below: each tool with its input and output for the 7B 32k case. The case file fixes the model, one sequence and a 32k context, and reuses the CPU run's prompt. NVBit records the full instruction trace of the 538 kernels in one decode step, 16 GB compressed. Nsight measures real DRAM bytes for the same kernels. Accel-Sim re-runs them on its V100 model and our patch exports every L2-to-DRAM request: 198 million, 2 GB compressed. These become one 8-byte record per 32-byte sector, 1.6 GB, and a 4-million-sector window of that is replayed 480 times. Full detail is in docs/APPENDIX_B_GPU.html.</aside></section>

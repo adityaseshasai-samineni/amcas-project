@@ -1,0 +1,12 @@
+<section id="apxgputerm" class="dark" data-transition="magic">
+<p class="eyebrow ondark">APPENDIX B3 · GPU TERMINAL</p>
+<h2 class="atitle" style="color:#F4F1E8">GPU: the 7B 32k step, straight from the terminal</h2>
+<div class="shots">
+<div>
+<p class="shotcap rise" style="--i:0; color:#C9DDD8"><b style="color:#F2B279">NVBit:</b> 538 kernel traces, header, global loads</p><img class="shot rise" style="--i:1; width:740px" src="/_blob/bb11aa8cd7b27a31a50fe68c32dee2e7" alt="terminal: NVBit trace count, kernel list, trace header and LDG instructions with addresses">
+<p class="shotcap rise" style="--i:2; color:#C9DDD8"><b style="color:#F2B279">Machine:</b> nvidia-smi on the capture node</p><img class="shot rise" style="--i:3; width:740px" src="/_blob/041717ea0a5cf99c44deb3479caec6f1" alt="terminal: nvidia-smi showing Tesla V100-PCIE-16GB, 877 MHz memory, ECC enabled">
+</div>
+<div>
+<p class="shotcap rise" style="--i:2; color:#C9DDD8"><b style="color:#F2B279">Accel-Sim:</b> config, DRAM export, sector records</p><img class="shot rise" style="--i:3; width:740px" src="/_blob/8cb3798fb4a17f24309a95790ac141ac" alt="terminal: gpgpusim.config lines, dram.csv.gz rows and masked.dram records">
+</div>
+</div><aside>Real terminal output, captured on 3 December 2026 on the simulation node and the capture node, drawn as terminal windows. Left, top: the traced window of the 7B 32k case holds 538 compressed kernel traces, 15 GB; the first kernel is an RMS norm, and its global loads carry the per-thread addresses as a base and a stride. Left, bottom: the V100 as nvidia-smi reports it. Right: the Accel-Sim V100 configuration (80 SMs, 32 memory partitions with two sub-partitions each), the 2 GB DRAM export, its first rows (four 32-byte sectors of one 128-byte line going to partition 27), and the same requests as 8-byte sector records.</aside></section>
