@@ -21,7 +21,7 @@
 </div>
 <div class="duo2">
 <div class="panel rise" style="--i:1"><h3 class="h3">Workloads</h3><p class="body">Qwen2.5-0.5B, Qwen2.5-7B and Qwen3-30B-A3B (128 experts, 8 active).&nbsp;<br>Decode at short, 1k, 8k and 32k context;&nbsp;<br>prefill; batches of 4 × 8k, 4 × 32k and 16 × 512.</p></div>
-<div class="panel rise" style="--i:2"><h3 class="h3">Validation</h3><p class="body">Traced output equals untraced output. DRAM reads per token match gem5 within 0.7%. KV writes are exactly 57,344 B per token (7B). Closed loop 26.2 vs 25.7 GB/s native.</p></div>
+<div class="panel rise" style="--i:2"><h3 class="h3">Validation</h3><p class="body">Traced output equals untraced output. DRAM reads per token match gem5 within 0.7% (Qwen 0.5B). KV writes are exactly 57,344 B per token (7B). Closed loop 26.2 vs 25.7 GB/s native.</p></div>
 </div>
 <aside>- We run llama.cpp natively on the Xeon node; a small preload library timestamps every decode step.
 - DynamoRIO (a dynamic binary instrumentation tool) runs the same binary under its tracer, drmemtrace, and records every load and store of every thread. We cut that trace into one window per decode step, dropping model loading.
