@@ -12,12 +12,22 @@ Companion pages: the [final report](AMCAS_REPORT.html) (section 3.3) and [Append
 4. What memory looks like
 5. Terminal captures
 6. Experiment inventory
+7. Trace sizes and run times
 
 ## A.1 Hardware and software
 
 All CPU capture and replay ran on the RCE Slurm cluster. Values below were read on the nodes (lscpu, numactl, EDAC sysfs) on 2026-12-03, except where noted.
 
-| | node01 (capture, native runs, most replays) | node03 (capture and replay overflow) |
+**Which node ran what.** Native benchmarks ran on node01. DynamoRIO captures ran wherever Slurm had room (from `sacct`):
+
+- **node01:** batched, prefill, write-back and MoE runs.
+- **node03:** most burst runs.
+- **node06:** the single-step attributed captures, **including the 7B 32k example** (job 119180).
+- **node04 / node05 CPU cores:** a few runs (no GPU used).
+
+The caches are simulated (drcachesim with a 22 MiB 11-way LLC), so the host CPU only changes how the four threads interleave, not the cache model. node06 has 2 × Xeon Gold 5317 (Ice Lake), 12 cores each, 18 MiB L3 per socket and 512 GB, with the same AVX-512 flags.
+
+| | node01 (native runs, batched captures, most replays) | node03 (burst captures, replays) |
 |---|---|---|
 | CPU | 2 × Intel Xeon Gold 6226R @ 2.90 GHz (Cascade Lake), 16 cores / 32 threads each | 4 × Intel Xeon Gold 6226 @ 2.70 GHz, 12 cores / 24 threads each |
 | ISA used | AVX-512 (F, BW, VNNI); llama.cpp `build-fast` | same flags |
@@ -112,7 +122,7 @@ Then the DRAM mapping cuts the physical address into fields, as in the figure:
 
 These are real sessions captured on 2026-12-03, then drawn as terminal windows by `docs/appendix/term2png.py`; the text is the unedited command output, and only `srun` queue messages were dropped. "laptop" sessions read the `cluster-data/` copy that the cluster publishes. The raw DynamoRIO trace of the 7B 32k step was deleted after analysis (scratch space), so screenshot A-2 shows the 0.5B phase run that is still on node01's `/scratch`.
 
-**A-1. The capture node.** CPU model, caches, NUMA sizes and the DIMMs of socket 0 as EDAC reports them.
+**A-1. node01, the native-run and main replay node.** CPU model, caches, NUMA sizes and the DIMMs of socket 0 as EDAC reports them.
 
 ![node01 lscpu, numactl and EDAC DIMM list](appendix/term_cpu_hardware.png)
 
@@ -135,10 +145,26 @@ On DDR5 x16 with THP the XOR bank hash cuts cycles from 4.714M to 3.950M (−16.
 | Group | Runs / replays | Where |
 |---|---|---|
 | Native benchmarks (threads, batch, context) | 3 models × thread and batch sweeps, plus 32k context | `cluster-data/results/fullscale/native/` |
-| Validated DynamoRIO captures | 44 (single-step attributed captures, phase runs, batched and prefill windows, write-back runs, the 4-token MoE run) | `cluster-data/results/fullscale/{drattr,drphases,drbatch,drburst,drcheck,prefill,drwb,moe}/` |
+| Validated DynamoRIO captures (node01, node03, node06) | 44 (single-step attributed captures, phase runs, batched and prefill windows, write-back runs, the 4-token MoE run) | `cluster-data/results/fullscale/{drattr,drphases,drbatch,drburst,drcheck,prefill,drwb,moe}/` |
 | Main mapping × policy grid | 9,020 Ramulator replays: 19 workloads, each 2 placements × 2 DRAMs × 10 mappings × policies (9,840 records less 820 `OracleRec`) | `.../fullscale/grid/` |
 | Region-policy study | 608 | `.../fullscale/region/` |
 | Other replay and control records | 5,428 (closed loop, calibration, real-memory DDR4, DRAM technologies, MOP4CLXOR, DRAMsim3 loop, held-out, transfer, fragmentation) | `.../fullscale/{chanloop,calib,realmem,dramtech,mop4,ds3loop,heldout,transfer,frag,policy,memsys}/` |
 | **Total CPU replays** | **15,056** (16,692 records, less 1,636 internal `OracleRec` rows) | |
 
 Headline numbers derived from these are in `analysis/fullscale/headline.md` and `ANALYSIS_FULLSCALE.md`.
+
+## A.7 Trace sizes and run times
+
+Sizes are from `ls`/`du` and `context.md`; times are Slurm elapsed times from `sacct` (one job may include several steps).
+
+| Item | Typical size or time | Range seen |
+|---|---|---|
+| Raw DynamoRIO trace, one decode step | 7B 4 × 8k batch: 16 GB | 0.53 GB (0.5B short step) to ≈100 GB (30B 4 × 32k); 7B 4 × 32k 54 GB; 7B 64-token prefill window 41 GB raw, 32 GB converted |
+| Converted trace (`drraw2trace -compress gzip`) | 0.5B whole run: 2.5 GB from 2.8 GB raw | — |
+| LLC miss stream `miss.gz` (one line per miss) | 7B 32k: 619 MB (179 M misses) | 7B 8k: 281 MB |
+| Replay window | 4M requests (256 MB of DRAM traffic at 64 B per request) per placement × DRAM × mapping | the region study used 12M; batched 32k runs 40M |
+| Native 7B 32k run (node01, 4 threads) | prompt 2,072 s (31,001 tokens, 15 tok/s); one decode token 1.24 s | — |
+| Capture job (traced run, conversion, cache simulation, attribution) | 7B 32k: 4.7 h (node06) | 15 min (30B short) to 10.4 h (30B 4 × 32k) |
+| drcachesim alone | 0.5B one step window: 113 s | 0.5B whole run: 2,632 s (≈1.4 M instructions/s) |
+| Main Ramulator grid (9,020 replays) | 4 jobs, 9.5 h in all (≈30 parallel replays per job) | — |
+| Region study (608 replays) | 10 jobs, 3.6 h in all | — |

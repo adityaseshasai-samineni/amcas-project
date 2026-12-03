@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMCAS · Appendix B: GPU</title><style>
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f7f1;color:#192e31;font:16px/1.55 Inter,system-ui,sans-serif}main,nav{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}header{background:#173a3e;color:#fcfaf2;padding:40px 0 32px}header div{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;font-weight:500;line-height:1.12}h1{font-size:clamp(38px,6vw,72px);margin:12px 0}header small{color:#bce2cc}header p{color:#e0e9e5;margin:12px 0 0}nav{display:flex;gap:20px;flex-wrap:wrap;padding-top:16px;padding-bottom:16px;border-bottom:1px solid #b9cbc4}a{color:#146568;text-underline-offset:3px}section{padding:24px 0 22px;border-bottom:1px solid #a7b9b2}h2{font-size:36px;margin:10px 0 16px}h3{font-size:20px;margin:25px 0 8px}p,li{max-width:100ch}p{margin:10px 0 16px}li{margin:.65em 0}.scroll{max-width:100%;overflow:auto;margin:15px 0 20px;border:1px solid #c4d0c9;border-radius:6px;background:white}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.42;font-variant-numeric:tabular-nums}caption{text-align:left;padding:12px 14px;font-weight:650;background:#e1eae3}th,td{padding:9px 13px;text-align:left;border-bottom:1px solid #dce3dd}thead{background:#24494b;color:white}tbody th{font-weight:600}tbody tr:nth-child(even){background:#f4f7f3}details{margin:14px 0;padding:10px 14px;background:#edf1ea;border-radius:5px}summary{cursor:pointer;color:#18565a;font-weight:650}:focus-visible{outline:3px solid #bb6b25;outline-offset:2px}footer{padding:28px 0;color:#496062}@media print{body{background:white}nav{display:none}.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}tr{break-inside:avoid}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}main p:has(img){max-width:none}main img{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.18)}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; Appendix B &nbsp; / &nbsp; 3 December 2026</small><h1>Appendix B: GPU experiments in detail (V100, NVBit, Accel-Sim, HBM2)</h1><p>A companion to section 3.4 of the final report, with the hardware, every tool's inputs and outputs, what memory looks like at each level, and terminal captures from the runs. The worked example throughout is case q7_32k: Qwen2.5-7B Q4_K_M, one sequence at 32k context, one traced decode step on one V100.</p></div></header><nav aria-label="Sections"><a href="#b-1-hardware-and-software">B.1 Hardware and software</a><a href="#b-2-the-pipeline-at-a-glance">B.2 The pipeline at a glance</a><a href="#b-3-tools-inputs-and-outputs">B.3 Tools: inputs and outputs</a><a href="#b-4-what-memory-looks-like">B.4 What memory looks like</a><a href="#b-5-terminal-captures">B.5 Terminal captures</a><a href="#b-6-experiment-inventory">B.6 Experiment inventory</a></nav><main>
+pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}main p:has(img){max-width:none}main img{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.18)}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; Appendix B &nbsp; / &nbsp; 3 December 2026</small><h1>Appendix B: GPU experiments in detail (V100, NVBit, Accel-Sim, HBM2)</h1><p>A companion to section 3.4 of the final report, with the hardware, every tool's inputs and outputs, what memory looks like at each level, and terminal captures from the runs. The worked example throughout is case q7_32k: Qwen2.5-7B Q4_K_M, one sequence at 32k context, one traced decode step on one V100.</p></div></header><nav aria-label="Sections"><a href="#b-1-hardware-and-software">B.1 Hardware and software</a><a href="#b-2-the-pipeline-at-a-glance">B.2 The pipeline at a glance</a><a href="#b-3-tools-inputs-and-outputs">B.3 Tools: inputs and outputs</a><a href="#b-4-what-memory-looks-like">B.4 What memory looks like</a><a href="#b-5-terminal-captures">B.5 Terminal captures</a><a href="#b-6-experiment-inventory">B.6 Experiment inventory</a><a href="#b-7-trace-sizes-and-run-times">B.7 Trace sizes and run times</a></nav><main>
 <p>Companion pages: the <a href="AMCAS_REPORT.html">final report</a> (section 3.4) and <a href="APPENDIX_A_CPU.html">Appendix A (CPU)</a>. The worked example is case <code>q7_32k</code>.</p>
 <p>The GPU case reads the CPU run's prompt file (<code>AMCAS_LITERAL_FILE</code> points at the CPU capture's <code>prompt.txt</code>), so the CPU and GPU 7B 32k windows decode after the same 31,001-token prompt.</p>
 
@@ -289,4 +289,57 @@ holdout.py · xworkload.py · hybrid.py ──► holdout/*.json, xworkload/resu
 </tbody>
 </table></div>
 <p>Per-workload validation (kernels, read and write error against Nsight, token identity) is in report section 4.3. The proposal tables are in <code>analysis/gpu/proposal.md</code>.</p>
+</section><section><h2 id="b-7-trace-sizes-and-run-times">B.7 Trace sizes and run times</h2>
+<p>Sizes are from <code>du</code> on node03 and the run records; times are from <code>capture.status.json</code>, <code>hardware.status.json</code>, <code>simulation.status.json</code> and Slurm <code>sacct</code>. Ranges cover all 26 validated captures.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 5"><table>
+<thead>
+<tr>
+  <th>Item</th>
+  <th>q7_32k</th>
+  <th>Range seen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>NVBit kernel traces (<code>.trace.xz</code>, one per kernel)</td>
+  <td>16.0 GB, 538 files</td>
+  <td>0.12 GB (stories15M prefill) to 68 GB (q7_B4P32768, q30_B16P512)</td>
+</tr>
+<tr>
+  <td>Accel-Sim DRAM export <code>dram.csv.gz</code></td>
+  <td>2.04 GB (198 M packets)</td>
+  <td>5 MB to 6.0 GB (q7_B4P32768)</td>
+</tr>
+<tr>
+  <td>Sector stream <code>masked.dram</code> (8 B per 32 B sector)</td>
+  <td>1.59 GB (199 M sectors)</td>
+  <td>4 MB to 4.6 GB</td>
+</tr>
+<tr>
+  <td>Replay window</td>
+  <td>4M sectors = 128 MB of DRAM traffic</td>
+  <td>3 stories15M streams shorter than 4M, replayed whole</td>
+</tr>
+<tr>
+  <td>Capture on node04 (native + NVBit runs)</td>
+  <td>3.5 h</td>
+  <td>2.6 min to 20.7 h (q30_B4P8192)</td>
+</tr>
+<tr>
+  <td>Nsight Compute reference</td>
+  <td>30 s</td>
+  <td>6 s to 2 min</td>
+</tr>
+<tr>
+  <td>Accel-Sim simulation per job (node03)</td>
+  <td><strong>34.3 h</strong> (≈194 simulated cycles/s, 474k instructions/s)</td>
+  <td>0.24 h to 52.7 h; median 23 h; <strong>552 h</strong> over 24 jobs</td>
+</tr>
+<tr>
+  <td>Mapping × policy grid per window (400 Ramulator + 80 DRAMsim3 replays)</td>
+  <td>3.9 h</td>
+  <td>0.44 h to 4.3 h; median 3.75 h; 134 h over 37 windows</td>
+</tr>
+</tbody>
+</table></div>
 </section></main><footer><div style="max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)">Generated from <code>docs/APPENDIX_B_GPU.md</code> by <code>docs/build_report_html.py</code>. Companion pages: <a href="AMCAS_REPORT.html">final report</a>, <a href="APPENDIX_A_CPU.html">Appendix A (CPU)</a>, <a href="APPENDIX_B_GPU.html">Appendix B (GPU)</a>, <a href="experiments.html">experiment tables</a>.</div></footer></body></html>

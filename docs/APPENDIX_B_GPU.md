@@ -14,6 +14,7 @@ The GPU case reads the CPU run's prompt file (`AMCAS_LITERAL_FILE` points at the
 4. What memory looks like
 5. Terminal captures
 6. Experiment inventory
+7. Trace sizes and run times
 
 ## B.1 Hardware and software
 
@@ -152,3 +153,18 @@ These are real sessions captured on 2026-12-03, then drawn as terminal windows b
 | **Total GPU replays** | **24,424** | |
 
 Per-workload validation (kernels, read and write error against Nsight, token identity) is in report section 4.3. The proposal tables are in `analysis/gpu/proposal.md`.
+
+## B.7 Trace sizes and run times
+
+Sizes are from `du` on node03 and the run records; times are from `capture.status.json`, `hardware.status.json`, `simulation.status.json` and Slurm `sacct`. Ranges cover all 26 validated captures.
+
+| Item | q7_32k | Range seen |
+|---|---|---|
+| NVBit kernel traces (`.trace.xz`, one per kernel) | 16.0 GB, 538 files | 0.12 GB (stories15M prefill) to 68 GB (q7_B4P32768, q30_B16P512) |
+| Accel-Sim DRAM export `dram.csv.gz` | 2.04 GB (198 M packets) | 5 MB to 6.0 GB (q7_B4P32768) |
+| Sector stream `masked.dram` (8 B per 32 B sector) | 1.59 GB (199 M sectors) | 4 MB to 4.6 GB |
+| Replay window | 4M sectors = 128 MB of DRAM traffic | 3 stories15M streams shorter than 4M, replayed whole |
+| Capture on node04 (native + NVBit runs) | 3.5 h | 2.6 min to 20.7 h (q30_B4P8192) |
+| Nsight Compute reference | 30 s | 6 s to 2 min |
+| Accel-Sim simulation per job (node03) | **34.3 h** (≈194 simulated cycles/s, 474k instructions/s) | 0.24 h to 52.7 h; median 23 h; **552 h** over 24 jobs |
+| Mapping × policy grid per window (400 Ramulator + 80 DRAMsim3 replays) | 3.9 h | 0.44 h to 4.3 h; median 3.75 h; 134 h over 37 windows |

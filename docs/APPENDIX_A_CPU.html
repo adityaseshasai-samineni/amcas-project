@@ -1,16 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMCAS · Appendix A: CPU</title><style>
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f7f1;color:#192e31;font:16px/1.55 Inter,system-ui,sans-serif}main,nav{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}header{background:#173a3e;color:#fcfaf2;padding:40px 0 32px}header div{max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;font-weight:500;line-height:1.12}h1{font-size:clamp(38px,6vw,72px);margin:12px 0}header small{color:#bce2cc}header p{color:#e0e9e5;margin:12px 0 0}nav{display:flex;gap:20px;flex-wrap:wrap;padding-top:16px;padding-bottom:16px;border-bottom:1px solid #b9cbc4}a{color:#146568;text-underline-offset:3px}section{padding:24px 0 22px;border-bottom:1px solid #a7b9b2}h2{font-size:36px;margin:10px 0 16px}h3{font-size:20px;margin:25px 0 8px}p,li{max-width:100ch}p{margin:10px 0 16px}li{margin:.65em 0}.scroll{max-width:100%;overflow:auto;margin:15px 0 20px;border:1px solid #c4d0c9;border-radius:6px;background:white}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.42;font-variant-numeric:tabular-nums}caption{text-align:left;padding:12px 14px;font-weight:650;background:#e1eae3}th,td{padding:9px 13px;text-align:left;border-bottom:1px solid #dce3dd}thead{background:#24494b;color:white}tbody th{font-weight:600}tbody tr:nth-child(even){background:#f4f7f3}details{margin:14px 0;padding:10px 14px;background:#edf1ea;border-radius:5px}summary{cursor:pointer;color:#18565a;font-weight:650}:focus-visible{outline:3px solid #bb6b25;outline-offset:2px}footer{padding:28px 0;color:#496062}@media print{body{background:white}nav{display:none}.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}tr{break-inside:avoid}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}main p:has(img){max-width:none}main img{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.18)}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; Appendix A &nbsp; / &nbsp; 3 December 2026</small><h1>Appendix A: CPU experiments in detail (DynamoRIO, Xeon, DDR4/DDR5)</h1><p>A companion to section 3.3 of the final report, with the hardware, every tool's inputs and outputs, what memory looks like at each level, and terminal captures from the runs. The worked example throughout is Qwen2.5-7B Q4_K_M at 32k context, decode step 16, the run behind the report's CPU headline.</p></div></header><nav aria-label="Sections"><a href="#a-1-hardware-and-software">A.1 Hardware and software</a><a href="#a-2-the-pipeline-at-a-glance">A.2 The pipeline at a glance</a><a href="#a-3-tools-inputs-and-outputs">A.3 Tools: inputs and outputs</a><a href="#a-4-what-memory-looks-like">A.4 What memory looks like</a><a href="#a-5-terminal-captures">A.5 Terminal captures</a><a href="#a-6-experiment-inventory">A.6 Experiment inventory</a></nav><main>
+pre{background:#173a3e;color:#e8f1ec;padding:14px 16px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:#e4ebe5;padding:1px 4px;border-radius:3px}blockquote{margin:16px 0;padding:12px 18px;border-left:4px solid #146568;background:#edf1ea}blockquote p{margin:6px 0}ol,ul{padding-left:1.4em}section h2{scroll-margin-top:12px}main p:has(img){max-width:none}main img{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.18)}</style></head><body><header><div><small>AMCAS &nbsp; / &nbsp; Final report &nbsp; / &nbsp; Appendix A &nbsp; / &nbsp; 3 December 2026</small><h1>Appendix A: CPU experiments in detail (DynamoRIO, Xeon, DDR4/DDR5)</h1><p>A companion to section 3.3 of the final report, with the hardware, every tool's inputs and outputs, what memory looks like at each level, and terminal captures from the runs. The worked example throughout is Qwen2.5-7B Q4_K_M at 32k context, decode step 16, the run behind the report's CPU headline.</p></div></header><nav aria-label="Sections"><a href="#a-1-hardware-and-software">A.1 Hardware and software</a><a href="#a-2-the-pipeline-at-a-glance">A.2 The pipeline at a glance</a><a href="#a-3-tools-inputs-and-outputs">A.3 Tools: inputs and outputs</a><a href="#a-4-what-memory-looks-like">A.4 What memory looks like</a><a href="#a-5-terminal-captures">A.5 Terminal captures</a><a href="#a-6-experiment-inventory">A.6 Experiment inventory</a><a href="#a-7-trace-sizes-and-run-times">A.7 Trace sizes and run times</a></nav><main>
 <p>Companion pages: the <a href="AMCAS_REPORT.html">final report</a> (section 3.3) and <a href="APPENDIX_B_GPU.html">Appendix B (GPU)</a>. The example run is <code>qwen2.5-7b-instruct-q4_k_m-00001-of-00002_s1n1t4_attr_c32k</code>.</p>
 
 <section><h2 id="a-1-hardware-and-software">A.1 Hardware and software</h2>
 <p>All CPU capture and replay ran on the RCE Slurm cluster. Values below were read on the nodes (lscpu, numactl, EDAC sysfs) on 2026-12-03, except where noted.</p>
+<p><strong>Which node ran what.</strong> Native benchmarks ran on node01. DynamoRIO captures ran wherever Slurm had room (from <code>sacct</code>):</p>
+<ul>
+<li><strong>node01:</strong> batched, prefill, write-back and MoE runs.</li>
+<li><strong>node03:</strong> most burst runs.</li>
+<li><strong>node06:</strong> the single-step attributed captures, <strong>including the 7B 32k example</strong> (job 119180).</li>
+<li><strong>node04 / node05 CPU cores:</strong> a few runs (no GPU used).</li>
+</ul>
+<p>The caches are simulated (drcachesim with a 22 MiB 11-way LLC), so the host CPU only changes how the four threads interleave, not the cache model. node06 has 2 × Xeon Gold 5317 (Ice Lake), 12 cores each, 18 MiB L3 per socket and 512 GB, with the same AVX-512 flags.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table 1"><table>
 <thead>
 <tr>
   <th></th>
-  <th>node01 (capture, native runs, most replays)</th>
-  <th>node03 (capture and replay overflow)</th>
+  <th>node01 (native runs, batched captures, most replays)</th>
+  <th>node03 (burst captures, replays)</th>
 </tr>
 </thead>
 <tbody>
@@ -217,7 +225,7 @@ grid_gen.py (4M-read window at 30%; placement; DRAM layout; XOR search) ──�
 <p><strong>The proposal.</strong> The XOR proposal (<code>xor_global</code>) replaces each bank bit by itself XOR up to 3 row bits. The searched matrix for 7B 32k on DDR5 THP is <code>bank0 ^= row13 ^ row11</code>, <code>bank1 ^= row11 ^ row5</code>, <code>bank2 ^= row0</code>, <code>bank4 ^= row7</code> (from <code>make.txt</code>). Because the XOR is a bijection, every address keeps its own unique location.</p>
 </section><section><h2 id="a-5-terminal-captures">A.5 Terminal captures</h2>
 <p>These are real sessions captured on 2026-12-03, then drawn as terminal windows by <code>docs/appendix/term2png.py</code>; the text is the unedited command output, and only <code>srun</code> queue messages were dropped. &quot;laptop&quot; sessions read the <code>cluster-data/</code> copy that the cluster publishes. The raw DynamoRIO trace of the 7B 32k step was deleted after analysis (scratch space), so screenshot A-2 shows the 0.5B phase run that is still on node01's <code>/scratch</code>.</p>
-<p><strong>A-1. The capture node.</strong> CPU model, caches, NUMA sizes and the DIMMs of socket 0 as EDAC reports them.</p>
+<p><strong>A-1. node01, the native-run and main replay node.</strong> CPU model, caches, NUMA sizes and the DIMMs of socket 0 as EDAC reports them.</p>
 <p><img src="appendix/term_cpu_hardware.png" alt="node01 lscpu, numactl and EDAC DIMM list" /></p>
 <p><strong>A-2. A raw DynamoRIO trace.</strong> Per-thread gzip traces after <code>drraw2trace</code>: the main thread holds most of the trace, and the OpenMP workers each hold about 110 MB. The last line is the run's generated text.</p>
 <p><img src="appendix/term_cpu_dynamorio.png" alt="DynamoRIO trace directory on node01 scratch" /></p>
@@ -242,7 +250,7 @@ grid_gen.py (4M-read window at 30%; placement; DRAM layout; XOR search) ──�
   <td><code>cluster-data/results/fullscale/native/</code></td>
 </tr>
 <tr>
-  <td>Validated DynamoRIO captures</td>
+  <td>Validated DynamoRIO captures (node01, node03, node06)</td>
   <td>44 (single-step attributed captures, phase runs, batched and prefill windows, write-back runs, the 4-token MoE run)</td>
   <td><code>cluster-data/results/fullscale/{drattr,drphases,drbatch,drburst,drcheck,prefill,drwb,moe}/</code></td>
 </tr>
@@ -269,4 +277,62 @@ grid_gen.py (4M-read window at 30%; placement; DRAM layout; XOR search) ──�
 </tbody>
 </table></div>
 <p>Headline numbers derived from these are in <code>analysis/fullscale/headline.md</code> and <code>ANALYSIS_FULLSCALE.md</code>.</p>
+</section><section><h2 id="a-7-trace-sizes-and-run-times">A.7 Trace sizes and run times</h2>
+<p>Sizes are from <code>ls</code>/<code>du</code> and <code>context.md</code>; times are Slurm elapsed times from <code>sacct</code> (one job may include several steps).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 5"><table>
+<thead>
+<tr>
+  <th>Item</th>
+  <th>Typical size or time</th>
+  <th>Range seen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Raw DynamoRIO trace, one decode step</td>
+  <td>7B 4 × 8k batch: 16 GB</td>
+  <td>0.53 GB (0.5B short step) to ≈100 GB (30B 4 × 32k); 7B 4 × 32k 54 GB; 7B 64-token prefill window 41 GB raw, 32 GB converted</td>
+</tr>
+<tr>
+  <td>Converted trace (<code>drraw2trace -compress gzip</code>)</td>
+  <td>0.5B whole run: 2.5 GB from 2.8 GB raw</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td>LLC miss stream <code>miss.gz</code> (one line per miss)</td>
+  <td>7B 32k: 619 MB (179 M misses)</td>
+  <td>7B 8k: 281 MB</td>
+</tr>
+<tr>
+  <td>Replay window</td>
+  <td>4M requests (256 MB of DRAM traffic at 64 B per request) per placement × DRAM × mapping</td>
+  <td>the region study used 12M; batched 32k runs 40M</td>
+</tr>
+<tr>
+  <td>Native 7B 32k run (node01, 4 threads)</td>
+  <td>prompt 2,072 s (31,001 tokens, 15 tok/s); one decode token 1.24 s</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td>Capture job (traced run, conversion, cache simulation, attribution)</td>
+  <td>7B 32k: 4.7 h (node06)</td>
+  <td>15 min (30B short) to 10.4 h (30B 4 × 32k)</td>
+</tr>
+<tr>
+  <td>drcachesim alone</td>
+  <td>0.5B one step window: 113 s</td>
+  <td>0.5B whole run: 2,632 s (≈1.4 M instructions/s)</td>
+</tr>
+<tr>
+  <td>Main Ramulator grid (9,020 replays)</td>
+  <td>4 jobs, 9.5 h in all (≈30 parallel replays per job)</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td>Region study (608 replays)</td>
+  <td>10 jobs, 3.6 h in all</td>
+  <td>—</td>
+</tr>
+</tbody>
+</table></div>
 </section></main><footer><div style="max-width:1320px;margin:auto;padding:0 clamp(16px,4vw,62px)">Generated from <code>docs/APPENDIX_A_CPU.md</code> by <code>docs/build_report_html.py</code>. Companion pages: <a href="AMCAS_REPORT.html">final report</a>, <a href="APPENDIX_A_CPU.html">Appendix A (CPU)</a>, <a href="APPENDIX_B_GPU.html">Appendix B (GPU)</a>, <a href="experiments.html">experiment tables</a>.</div></footer></body></html>
