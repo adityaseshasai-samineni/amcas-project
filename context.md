@@ -2282,3 +2282,12 @@ User asked to remove from slide 6 (experiment settings) everything not run acros
 ## 2026-12-03 23:30 — Settings slide: unique counts
 
 Row counts on slide 6 now count unique items, not variants: page policies 6 (Open, Closed, Timeout, Region, HAPPY, Adaptive; 10 grid policies with variants, listed in the notes); address mappings 9 (8 schemes on both platforms, the same chips on both sides: XOR bank, XOR channel, naive XOR, MOP4CL ± XOR, ChRaBaRoCo, bit reversal, region, expert; plus the GPU hybrid); channel interleave split out as its own GPU-only row (256 B, 2 KiB). The bottom bar was already updated in 1796319399-c352 (28,168). Published 1796319648-0c43.
+
+## 2026-12-04 07:10 — Settings glossary slides
+
+User asked for a plain-language definition of every chip on slide 6 (settings), both on screen and in the notes.
+- Three new slides after slide 6: `gloss1` (models, phases, memory types, placements), `gloss2` (address mappings, channel interleaves), `gloss3` (page policies, simulators, mask tests); CSS `glosssec/gcols/ggroup/ghead/gsub/gitem/gterm/gdef`. Generator: scratchpad `gen_gloss.py` (definitions checked against grid_gen.py, moe_remap.expert_xor, ramulator-ext happy.cpp/adaptive.cpp/region.cpp, mapprep PLACE, report §2).
+- Slide 6 speaker notes now hold every definition, row by row (3,927 chars; limit 4,000).
+- Two corrections on slide 6: "replay modes" → "simulators" (GPU DRAMsim3 was also a saturated replay, not timed; chips now Ramulator 2.1 / DRAMsim3); "MOP4CL ± XOR" → "MOP4CLXOR" (the grid's mop = Ramulator's MOP4CLXOR mapper, mopxor = that plus our searched XOR bank hash).
+- Note: the heatmap row labels "MOP4CL" / "MOP4CLXOR" (heatmap.py MAPN) mean MOP4CLXOR / MOP4CLXOR + XOR bank hash; not relabelled.
+- Published 1796348042-e508 over the user's 1796347535-540f.

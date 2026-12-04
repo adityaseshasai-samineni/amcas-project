@@ -269,3 +269,15 @@ section.dark { background: #173A3E; color: #E8F1EC; }
 section.heatsec { padding: 64px 96px; }
 .heatgrid { display: grid; grid-template-columns: auto 1fr; gap: 44px; align-items: start; }
 .heatimg { display: block; height: 820px; width: auto; background: #FFFFFF; border: 2px solid #DCE5DE; }
+
+/* settings glossary */
+section.glosssec { padding: 72px 96px; }
+.glosssec .title { margin: 0 0 26px; }
+.gcols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; align-items: start; }
+.gcols.one { grid-template-columns: 1fr; }
+.ggroup { margin: 0 0 22px; }
+.ghead { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: 1px; line-height: 1.2; color: #146568; margin: 0; }
+.gsub { font-size: 24px; line-height: 1.25; color: #6B7F7C; margin: 2px 0 6px; }
+.gitem { display: grid; grid-template-columns: 280px 1fr; gap: 20px; padding: 5px 0; border-top: 2px solid #DCE5DE; }
+.gterm { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 24px; font-weight: 600; line-height: 1.28; color: #14262A; margin: 0; }
+.gdef { font-size: 24px; line-height: 1.28; color: #3F5457; margin: 0; }
