@@ -2295,3 +2295,7 @@ User asked for a plain-language definition of every chip on slide 6 (settings), 
 ## 2026-12-04 07:15 — Glossary slides moved to the appendix
 
 `gloss1`–`gloss3` now sit right after `thanks`, first in the appendix (section s4 start = gloss1); eyebrows "APPENDIX · SETTINGS EXPLAINED · n / 3". Slide 6 keeps the full definitions in its speaker notes. Published 1796348454-6067.
+
+## 2026-12-04 07:25 — Results slide states the proposed page policy
+
+Slide 7 (results) now says the proposed row-buffer policy under each heading: CPU "open page"; GPU "open page, row closed after 256 idle cycles" (Timeout256, the policy of the fixed hybrid configuration). Notes open with why: no other policy beat open page (CPU best alternative 0.968 of open in one cell, close page +12–38% saturated; GPU close page loses on every window, timeout alone ~1%). Published 1796349087-ca2e.
