@@ -2303,3 +2303,7 @@ Slide 7 (results) now says the proposed row-buffer policy under each heading: CP
 ## 2026-12-04 07:40 — Results slide: close page removed from the CPU side
 
 User found the close-page bars misleading (bigger % against a slower baseline). CPU half of slide 7 now shows only open page (one bar per row: 7B 32k −16.7%, 30B 32k −22.4%, 0.5B 32k −11.7%, whole token −14.7%, closed loop −16.4%); caption "full bar = default mapping RoBaRaCoCh, open page"; close-page figures dropped from the notes (the policy justification sentence stays). Published 1796350021-5ccd.
+
+## 2026-12-04 07:50 — Results slide names the simulator
+
+Slide 7 now says "Ramulator 2.1" in both captions and in the GPU fixed-setup label; every number on it is Ramulator (saturated; the CPU closed-loop row uses Ramulator's core model). Notes add that DRAMsim3 was only a cross-check: GPU agreement for every mapping except MOP4CLXOR; CPU limited to DDR4 because DRAMsim3 has no DDR5 model (and none of our page-policy plugins). Published 1796350408-9cd3.
