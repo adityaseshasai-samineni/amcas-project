@@ -2291,3 +2291,7 @@ User asked for a plain-language definition of every chip on slide 6 (settings), 
 - Two corrections on slide 6: "replay modes" → "simulators" (GPU DRAMsim3 was also a saturated replay, not timed; chips now Ramulator 2.1 / DRAMsim3); "MOP4CL ± XOR" → "MOP4CLXOR" (the grid's mop = Ramulator's MOP4CLXOR mapper, mopxor = that plus our searched XOR bank hash).
 - Note: the heatmap row labels "MOP4CL" / "MOP4CLXOR" (heatmap.py MAPN) mean MOP4CLXOR / MOP4CLXOR + XOR bank hash; not relabelled.
 - Published 1796348042-e508 over the user's 1796347535-540f.
+
+## 2026-12-04 07:15 — Glossary slides moved to the appendix
+
+`gloss1`–`gloss3` now sit right after `thanks`, first in the appendix (section s4 start = gloss1); eyebrows "APPENDIX · SETTINGS EXPLAINED · n / 3". Slide 6 keeps the full definitions in its speaker notes. Published 1796348454-6067.
