@@ -2307,3 +2307,11 @@ User found the close-page bars misleading (bigger % against a slower baseline). 
 ## 2026-12-04 07:50 — Results slide names the simulator
 
 Slide 7 now says "Ramulator 2.1" in both captions and in the GPU fixed-setup label; every number on it is Ramulator (saturated; the CPU closed-loop row uses Ramulator's core model). Notes add that DRAMsim3 was only a cross-check: GPU agreement for every mapping except MOP4CLXOR; CPU limited to DDR4 because DRAMsim3 has no DDR5 model (and none of our page-policy plugins). Published 1796350408-9cd3.
+
+## 2026-12-05 — Term paper (IEEE conference format)
+
+`docs/paper/amcas_paper.tex` (IEEEtran conference, inline bibliography, ASCII source; compile with pdflatex twice, no BibTeX). Scope follows the deck: three Qwen models, no gem5, GPU numbers over the 29 workload windows. Sections: introduction, background, related work (literature survey references plus Zhang 2000, Kaseridis 2011, Rixner 2000, FACIL HPCA 2025, PagedAttention, GQA, MoE, Qwen reports, tools), methodology, characterisation, design of the proposals, implementation, evaluation, limitations, future work, conclusion. 7 tables, 9 figures.
+- Figures in `docs/paper/figs/`: new `fig_pipeline`, `fig_traffic`, `fig_mapping`, `fig_cpu_xor`, `fig_gpu_windows` (PDF, from `docs/paper/make_figs.py` over analysis/fullscale/tables.md, headline.md and gpu_tables.json); reused `fig_batched.png` (analysis/fullscale) and the slide heatmaps (CPU DDR5, GPU dense, GPU MoE).
+- `docs/paper/gpu_tables.py` recomputes the GPU fixed-configuration table over 29 windows (writes gpu_tables.json); class columns reproduce the report's per-class values.
+- Numbers re-checked for 29 windows: GPU close page 1.06–1.34 (geomean 1.22), HAPPY/Adaptive geomeans 1.005–1.375, xor_global 0.954–1.006 (geomean 0.986), mop/mopxor geomean 1.17/1.165 (max 1.459), chra/bitrev 5.4–9.7x.
+- Not compiled here: no TeX on the laptop or the cluster, and fetching tectonic was refused by the permission check. Static checks pass (ASCII only, braces and environments balanced, all refs/cites/figures resolve, table column counts checked by hand).

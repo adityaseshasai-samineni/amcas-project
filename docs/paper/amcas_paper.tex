@@ -1,0 +1,506 @@
+% AMCAS term paper. Compile with: pdflatex amcas_paper && pdflatex amcas_paper
+% (references are inline, so no BibTeX run is needed). Figures are in figs/.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figs/}}
+% float placement: let large figures and tables share pages with text
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{dbltopnumber}{2}
+
+\newcommand{\x}{$\times$}
+% shrink a table to the line width only when it is wider than the line
+\newcommand{\fit}[1]{\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{#1}}
+
+\begin{document}
+
+\title{Where LLM Inference Traffic Collides in DRAM:\\
+Address Mapping and Row-Buffer Policy for Attention and\\
+Mixture-of-Experts Workloads on CPU DDR and GPU HBM2}
+
+\author{\IEEEauthorblockN{Aditya Samineni}
+\IEEEauthorblockA{Roll No. 2026701023\\
+International Institute of Information Technology, Hyderabad}
+\and
+\IEEEauthorblockN{Prasanna N R}
+\IEEEauthorblockA{Roll No. 2024102056\\
+International Institute of Information Technology, Hyderabad}}
+
+\maketitle
+
+\begin{abstract}
+Decode-phase inference of large language models (LLMs) is limited by memory bandwidth, yet DRAM address mappings and row-buffer policies were designed and evaluated on HPC and SPEC-style traffic. We present a trace-driven study of what transformer attention and mixture-of-experts (MoE) inference actually sends to the DRAM controller, and of which mapping and page policy suit it. We capture full-size llama.cpp inference of Qwen2.5-0.5B, Qwen2.5-7B and Qwen3-30B-A3B on a Xeon CPU (DynamoRIO plus a cache model) and on an NVIDIA V100 GPU (NVBit plus Accel-Sim), validate the request streams against native runs and against hardware counters (GPU DRAM reads within 3\% of Nsight Compute in 16 of 20 workloads), and replay them in Ramulator~2.1 and DRAMsim3 across 12 mappings, 10 page policies, two placements and three memory systems (28,168 replays of the full grid). Weight streams are already served well by the default mapping; the problem is the KV cache, whose power-of-two head layout collides in DRAM banks on DDR and in a few channels on HBM2. We propose one fixed XOR bank hash for CPU DDR (5--6 XOR gates) that cuts DRAM cycles by 16.7\% for 7B and 22.4\% for 30B at 32k context and raises the row-hit rate from 0.85 to 0.95, and a class-aware hybrid channel interleave for GPU HBM2 that gives KV-cache pages a 2~KiB interleave and cuts cycles by 39--47\% on KV-heavy decode and by 9.8\% (geometric mean) over all 29 GPU windows, within 1.1 points of a per-window refit ceiling. Open page remains the best policy on both platforms.
+\end{abstract}
+
+\begin{IEEEkeywords}
+DRAM address mapping, row-buffer policy, LLM inference, KV cache, mixture of experts, HBM2, trace-driven simulation
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+Generating one token of an LLM reads every weight of the model and the whole key-value (KV) cache of the sequence, while performing only a few operations per byte. Decode is therefore bound by memory bandwidth, and the efficiency of the DRAM system decides how fast tokens are produced. That efficiency depends on two controller decisions that are invisible to software: the \emph{address mapping}, which turns a physical address into a channel, bank, row and column, and the \emph{row-buffer (page) policy}, which decides when an open DRAM row is closed.
+
+Both mechanisms were designed around the access patterns of HPC and general-purpose workloads. Bit-reversal~\cite{shao2005bit}, permutation-based XOR interleaving~\cite{zhang2000permutation}, minimalist open page~\cite{kaseridis2011mop}, GF(2) XOR mappings~\cite{rotaru2026mathematical} and hierarchical interleaving~\cite{yuan2026hsrai} improve row locality or bank parallelism for those patterns, and HAPPY~\cite{ghasempour2016happy} predicts when to close a row. None of them was evaluated on transformer traffic, and the closest LLM memory characterisation~\cite{banasik2025memory} stops at the CPU caches. It is not known what LLM inference traffic looks like at the DRAM controller, or whether the default mappings serve it well.
+
+This paper answers both questions with a trace-driven study of real inference on two platforms. We make four contributions:
+\begin{itemize}
+\item \textbf{Validated DRAM request streams of full-size LLM inference.} Two capture pipelines (DynamoRIO on a Xeon CPU; NVBit and Accel-Sim on a V100 GPU) produce the stream that leaves the last-level cache, for dense and MoE models from 0.5B to 30B parameters, decode up to 32k context, batched decode and prefill. Each stream is checked against the untraced run and, on the GPU, against hardware DRAM counters.
+\item \textbf{A characterisation of LLM traffic at the controller.} Weight streams are nearly sequential and already hit the open row 96--98\% of the time. The KV cache dominates at long context and is the source of every inefficiency we find: its power-of-two layout maps different attention heads to the same DRAM banks (DDR) or to a few channels (HBM2).
+\item \textbf{Two low-cost proposals}, one per platform: a single global XOR bank hash for CPU DDR, and a class-aware hybrid channel interleave for GPU HBM2, both with open page.
+\item \textbf{An evaluation} over 28,168 replays of a full mapping-by-policy grid, plus held-out, fixed-mask, closed-loop, placement and memory-technology tests that check the proposals are not overfitted to the data they were tuned on.
+\end{itemize}
+
+% =====================================================================
+\section{Background}
+
+\subsection{DRAM organisation and the row buffer}
+A DRAM system is divided into channels, each with its own command and data bus; a channel holds ranks, bank groups and banks, and each bank is an array of rows (typically 1--8~KiB). To read a column the bank must first copy (\emph{activate}) the whole row into its row buffer. An access to the row that is already open is a \emph{row hit} and costs only the column latency $t_{CL}$; an access to a bank with no open row is a \emph{miss} ($t_{RCD}+t_{CL}$); an access that finds a different row open is a \emph{conflict} and must first close it ($t_{RP}+t_{RCD}+t_{CL}$). The row-hit rate is therefore a first-order measure of DRAM efficiency, together with how many banks and channels work in parallel.
+
+\subsection{Address mapping and interleaving}
+The controller splits each physical address into fields. The default in both simulators we use is RoBaRaCoCh: from the most significant bit, row, bank, rank, column and channel. The channel-interleave granularity is the number of consecutive bytes that stay in one channel; the V100 uses 256~B. An XOR hash replaces a bank or channel bit by the XOR of itself and a few row bits~\cite{zhang2000permutation,rotaru2026mathematical}; it costs a handful of gates and breaks power-of-two strides that would otherwise land in the same bank or channel. The mapping is applied to \emph{physical} addresses, so it interacts with how the operating system places pages: with 2~MiB huge pages the low 21 address bits are the program's own layout, while 4~KiB pages scatter it.
+
+\subsection{Row-buffer policies}
+Open page keeps a row open until another row is needed, betting on the next access hitting it; close page precharges after each access, betting on the next access going elsewhere. Timeout policies close a row after it has been idle for $N$ cycles, and predictors such as HAPPY~\cite{ghasempour2016happy} guess per row or per bank whether it will be reused.
+
+\subsection{LLM inference}
+A decoder-only transformer processes the prompt in one pass (\emph{prefill}) and then generates one token per step (\emph{decode}). Each layer's attention compares the new token with the keys and values of all earlier tokens, which are kept in the KV cache. Qwen2.5-7B~\cite{qwen25} uses grouped-query attention~\cite{ainslie2023gqa} with 28 query heads sharing 4 KV heads of dimension 128; with 28 layers, each token appends 28 layers \x{} 2 (K and V) \x{} 4 heads \x{} 128 \x{} 2~bytes $= 57{,}344$~bytes of f16 KV state. In a mixture-of-experts (MoE) layer~\cite{shazeer2017moe} the feed-forward network is split into experts and a router selects a few per token: Qwen3-30B-A3B~\cite{qwen3} has 128 experts per layer and uses 8, about 3B of its 30B parameters per token. The inference engine throughout is llama.cpp~\cite{llamacpp} with 4-bit quantised weights.
+
+% =====================================================================
+\section{Related Work}
+\textbf{DRAM address mapping.} Zhang et al.~\cite{zhang2000permutation} XOR bank bits with row bits to turn conflicts between strided streams into hits. Shao and Davis~\cite{shao2005bit} reverse the address bits that select the bank, raising row-hit rate from 43\% to 66\% on their benchmarks. Kaseridis et al.~\cite{kaseridis2011mop} keep a few cache lines per row before moving to the next bank (minimalist open page, MOP), the scheme behind Ramulator's MOP4CLXOR mapper. Rotaru et al.~\cite{rotaru2026mathematical} formulate application-specific XOR mappings as binary matrices over GF(2), and Yuan~\cite{yuan2026hsrai} balances traffic across hierarchical interconnects with permutation-preserving interleaving. FACIL~\cite{seo2025facil} chooses the mapping per huge page for on-device LLM inference with processing-in-memory, the closest precedent to our per-page GPU interleave.
+
+\textbf{Row-buffer policies and scheduling.} FR-FCFS scheduling~\cite{rixner2000scheduling} prioritises row hits; HAPPY~\cite{ghasempour2016happy} encodes page-closure predictors by address to make them cheap. We evaluate open, close, timeout, region-based, HAPPY-style and adaptive policies.
+
+\textbf{LLM memory behaviour.} Banasik~\cite{banasik2025memory} characterises the cache behaviour of CPU inference of Qwen2.5-0.5B in llama.cpp with ChampSim, but does not study DRAM. PagedAttention~\cite{kwon2023vllm} manages the KV cache in non-contiguous blocks; llama.cpp keeps it contiguous per sequence, which is the layout we study.
+
+\textbf{Tools.} We use DynamoRIO~\cite{bruening2003dynamorio} and its \texttt{drcachesim} cache simulator for the CPU, NVBit~\cite{villa2019nvbit} and Accel-Sim~\cite{khairy2020accelsim} for the GPU, and Ramulator~2~\cite{luo2023ramulator2} and DRAMsim3~\cite{li2020dramsim3} as DRAM simulators.
+
+\textbf{Gap.} To our knowledge no prior work measures the DRAM request stream of full-size LLM inference, characterises its row-buffer behaviour per data class, or evaluates mappings and page policies on it.
+
+% =====================================================================
+\section{Methodology}
+\label{sec:method}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_pipeline.pdf}
+\caption{The two capture and replay pipelines. The DRAM simulators never see raw loads and stores: only the stream that leaves the last-level cache (misses, write-backs and prefetches) is replayed, many times, under different mappings, policies and placements.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Workloads}
+Table~\ref{tab:workloads} lists the models and phases. Prompts come from one shared text corpus. Decode is traced at short (12 tokens), 1k, 8k and 32k context; batched decode at 4\x512, 16\x512, 4\x8k and 4\x32k (sequences \x{} context); prefill as a 25--30-token prompt and as a 32-token micro-batch of a 512-token prompt. The CPU study covers 19 workloads; the GPU study 20, of which the nine 30B workloads run on two V100s and therefore yield one DRAM stream per GPU, 29 GPU windows in all.
+
+\begin{table}[t]
+\caption{Models (llama.cpp, 4-bit weights)}
+\label{tab:workloads}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\fit{\begin{tabular}{@{}llll@{}}
+\toprule
+Model & Type & Weights read/token & Platforms \\
+\midrule
+Qwen2.5-0.5B & dense, GQA & 0.35 GB & CPU, GPU (1 GPU) \\
+Qwen2.5-7B & dense, GQA 28/4 heads & 4.40 GB & CPU, GPU (1 GPU) \\
+Qwen3-30B-A3B & MoE, 128 experts, top-8 & 1.94 GB & CPU, GPU (2 GPUs) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{CPU capture: DynamoRIO and a cache model}
+Native runs use a node with two Xeon Gold 6226R sockets, each with a 22~MiB L3 and six DDR4 channels (rated DDR4-2933); the cache model below is configured like this node regardless of which host captured a trace. llama.cpp runs natively with 4 threads while a preloaded library timestamps the start and end of every decode step. DynamoRIO's \texttt{drmemtrace} records every load and store with its program counter and virtual address. The trace is cut into one window per decode step with \texttt{record\_filter}, which also removes model loading (about 65\% of a short run's instructions). Each window is replayed through \texttt{drcachesim} with four 32~KiB L1 caches, a shared 22~MiB 11-way LLC and a stride prefetcher; the LLC misses and prefetch misses are the DRAM reads. A tensor address map dumped by llama.cpp attributes every miss to dense weights, expert weights, KV cache or activations. Because physical addresses need root access, physical placement is modelled: \emph{packed} (pages back to back in virtual-address order) and \emph{THP} (2~MiB pages on random frames of a 32~GB pool).
+
+\subsection{GPU capture: NVBit and Accel-Sim}
+On a node with two V100-PCIE-16GB GPUs (80 SMs, 6~MB L2, 32 HBM2 channels, 898~GB/s), our llama.cpp driver brackets exactly one decode step with the CUDA profiler window. The NVBit tracer of Accel-Sim records the SASS instruction trace of every kernel in the window, with the address of every active thread (538 kernels and 16~GB for 7B at 32k). Accel-Sim re-executes the trace on its validated V100 model; our patch exports every request that misses the L2 and goes to DRAM. Requests are split into 32~B sectors and placed on 2~MiB pages (packed, or THP on random frames). Nsight Compute profiles the same step on the real GPU and reports measured DRAM bytes per kernel.
+
+\subsection{Validation}
+Every traced or profiled run must produce exactly the same tokens as the native run, so tracing cannot have changed the computation; this holds for all CPU runs and all 20 GPU workloads. On the CPU, the KV-cache writes per decode token are exactly 57,344~B for 7B, as the model shape predicts, and the closed-loop model described below reproduces the node's measured bandwidth (26.2~GB/s modelled vs 25.7~GB/s native for short-context 7B). On the GPU (Table~\ref{tab:gpuval}), Accel-Sim's kernel count equals Nsight's in all 20 workloads and its DRAM reads are within 3\% of the hardware in 16; every MoE case is within $-2.8\%$ to $+0.1\%$. The four exceptions are 7B workloads dominated by KV reads ($-8.9\%$ to $-30.0\%$): the hardware re-fetches KV data that its L2 evicts while query heads that share a KV head are processed, which the simulator largely avoids. The replayed streams therefore \emph{under}-represent KV traffic, so the KV-related gains we report are conservative. Writes are under-counted, but are at most 1.5\% of hardware traffic in decode up to batch 4 and at most 10\% in prefill.
+
+\begin{table*}[t]
+\caption{GPU workloads: validation against the real V100 and the effect of the proposal. Reads and writes: simulated DRAM bytes relative to Nsight Compute on the same step. Ratios: DRAM cycles relative to the default configuration (RoBaRaCoCh, 256~B interleave, open page). Two values are the two GPUs of a 30B run.}
+\label{tab:gpuval}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\fit{\begin{tabular}{@{}llrrrccc@{}}
+\toprule
+Workload & Model, sequences \x{} prompt tokens, phase & Kernels & Reads & Writes & Default row hit & Best in-sample & Hybrid (proposal) \\
+\midrule
+7B 1k & 7B, 1\x961, decode & 538 & $-0.1\%$ & $-22.4\%$ & 0.818 & 0.936 & 0.958 \\
+7B 8k & 7B, 1\x7,365, decode & 538 & $-0.0\%$ & $-16.2\%$ & 0.816 & 0.932 & 0.950 \\
+0.5B short & 0.5B, 1\x12, decode & 462 & $-0.0\%$ & $-55.8\%$ & 0.930 & 0.935 & 1.037 \\
+7B 32k & 7B, 1\x31,004, decode & 538 & $-15.5\%$ & $-16.7\%$ & 0.883 & 0.602 & 0.608 \\
+7B 32k, token 2 & 7B, 1\x31,004, decode & 538 & $-15.6\%$ & $-16.6\%$ & 0.883 & 0.610 & 0.616 \\
+0.5B 32k & 0.5B, 1\x31,004, decode & 462 & $-1.6\%$ & $-35.7\%$ & 0.886 & 0.993 & 1.375 \\
+7B 16\x512 & 7B, 16\x512, batched decode & 957 & $-2.5\%$ & $-1.6\%$ & 0.741 & 0.833 & 0.878 \\
+7B 4\x8k & 7B, 4\x8,192, batched decode & 817 & $-8.9\%$ & $-5.3\%$ & 0.916 & 0.662 & 0.601 \\
+7B 4\x32k & 7B, 4\x32,768, batched decode & 817 & $-30.0\%$ & $-5.7\%$ & 0.858 & 0.530 & 0.529 \\
+7B prefill & 7B, 1\x25, prefill window & 896 & $-1.3\%$ & $-2.7\%$ & 0.716 & 0.921 & 0.953 \\
+7B prefill 512 & 7B, 1\x512, prefill micro-batch & 896 & $-1.2\%$ & $-5.0\%$ & 0.721 & 0.935 & 0.942 \\
+30B short & 30B, 1\x12, decode & 1110 & $-0.0\%$ & $-24.9\%$ & 0.883 / 0.882 & 0.970 / 0.971 & 0.983 / 0.987 \\
+30B 1k & 30B, 1\x961, decode & 1110 & $-0.0\%$ & $-15.2\%$ & 0.883 / 0.885 & 0.970 / 0.971 & 0.981 / 0.981 \\
+30B 32k & 30B, 1\x30,994, decode & 1110 & $+0.1\%$ & $-9.2\%$ & 0.907 / 0.895 & 0.933 / 0.976 & 0.889 / 0.936 \\
+30B 4 steps & 30B, 1\x12, 4 decode steps & 4440 & $-0.0\%$ & $-24.7\%$ & 0.891 / 0.884 & 0.975 / 0.977 & 0.987 / 0.996 \\
+30B 4\x512 & 30B, 4\x512, batched decode & 1301 & $-0.1\%$ & $-8.0\%$ & 0.819 / 0.835 & 0.934 / 0.935 & 0.961 / 0.949 \\
+30B 16\x512 & 30B, 16\x512, batched decode & 1781 & $-2.8\%$ & $-5.1\%$ & 0.775 / 0.835 & 0.914 / 0.963 & 0.914 / 0.994 \\
+30B 4\x8k & 30B, 4\x8,192, batched decode & 1301 & $-0.0\%$ & $-8.1\%$ & 0.850 / 0.859 & 0.954 / 0.980 & 0.918 / 0.958 \\
+30B 4\x32k & 30B, 4\x32,768, batched decode$^{*}$ & 1178 & $+0.1\%$ & $-8.0\%$ & 0.875 / 0.879 & 0.954 / 0.881 & 0.922 / 0.927 \\
+30B prefill & 30B, 1\x25, prefill window & 1678 & $-0.4\%$ & $-4.2\%$ & 0.806 / 0.826 & 0.873 / 0.940 & 0.889 / 0.969 \\
+\bottomrule
+\multicolumn{8}{@{}l}{\scriptsize $^{*}$Ran with 44 of 49 layers on the GPUs (layers 0--4 on the CPU, absent from its trace).}\\
+\end{tabular}}
+\end{table*}
+
+\subsection{DRAM models and replay}
+Each stream is replayed in Ramulator~2.1~\cite{luo2023ramulator2}, with DRAMsim3~\cite{li2020dramsim3} as an independent cross-check. The CPU grid uses the node's own memory, DDR4-2933 with six channels (rank, bank group and bank form a 5-bit bank field; the channel is address bit 8 upward modulo 6), and DDR5-4800 with 16 independent sub-channels and a 256~B channel interleave. The GPU grid uses the V100's HBM2: 32 channels, 32 banks per channel, 256~B or 2~KiB channel interleave. Figure~\ref{fig:mapping} shows the bit layouts. Replay is \emph{saturated}: requests are issued as fast as the controller accepts them and we record the DRAM cycles needed to serve the window, together with row hits, misses and conflicts. For the CPU we also use a \emph{closed-loop} mode in which four modelled out-of-order cores issue the requests with compute gaps calibrated to native bandwidth, so that a slower memory throttles the cores as it would on the real machine. Each replay covers a window of 4M requests (128~MB on the GPU, 256~MB on the CPU) starting 30\% into the decode step; on the CPU we also replay a whole 7B 32k token (179M reads) and longer 12M-read windows.
+
+\subsection{The experiment grid}
+Every mapping is an invertible transform of the address bits, asserted to be a bijection in every replay. We evaluate the default RoBaRaCoCh; an XOR bank hash; an XOR channel hash; both together; a fixed ``naive'' XOR (bank bit $j$ $\oplus$ row bit $j$)~\cite{zhang2000permutation}; Ramulator's MOP4CLXOR~\cite{kaseridis2011mop}, alone and with the XOR bank hash; ChRaBaRoCo; bit reversal~\cite{shao2005bit}; a per-region XOR (one hash per data class); and two expert-aware maps for MoE (the bank is XORed with a hash of the expert stored in the row). In the grid the XOR masks are searched on the window they are scored on, an in-sample upper bound; Section~\ref{sec:eval} tests fixed masks. The ten page policies are open, close (Ramulator's ClosedCAP), timeouts of 16, 64 and 256 idle cycles, a region policy (close KV-cache and activation pages, keep weight pages open), two HAPPY-style predictors and two adaptive per-bank counters. On the CPU the grid covers 19 workloads \x{} 2 placements \x{} 2 DRAM systems \x{} 12 mappings \x{} the policies, 9,020 Ramulator replays. On the GPU it covers 29 windows \x{} 2 placements \x{} 2 interleaves \x{} the mappings \x{} the policies: 12,960 Ramulator and 2,592 DRAMsim3 replays, plus 3,596 replays of fixed configurations applied to every window. The metric throughout is DRAM cycles relative to the default configuration on the same window, placement and DRAM system; below 1 is better. We summarise ratios over windows with the geometric mean, which treats a 2\x{} speed-up and a 2\x{} slowdown as cancelling.
+
+% =====================================================================
+\section{Characterisation}
+\label{sec:char}
+
+\subsection{What reaches DRAM}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_traffic.pdf}
+\caption{DRAM reads per decode token on the CPU, attributed to tensor classes (22~MiB LLC). Weights dominate at short context; the KV cache dominates at 32k.}
+\label{fig:traffic}
+\end{figure}
+
+Figure~\ref{fig:traffic} shows the DRAM reads of one decode token by tensor class. \emph{Decode is a sweep over the weights}: at short context each token reads about the whole model once, 4.40~GB for 7B (94\% of the weight file) and 0.35~GB for 0.5B, and the LLC provides no reuse between tokens. The 30B MoE reads only 1.94~GB, because 8 of 128 experts per layer are used. \emph{At long context the KV cache dominates}: at 32k it is 61\% of the 7B reads and 86\% of the 30B reads. The 7B step reads 9.8--11.5~GB, more than the weights plus one pass over the 1.8~GB KV cache, because query heads that share a KV head re-read its data after the 22~MiB LLC has evicted it (one layer's K and V take 64~MiB); with a 64~MiB LLC the same step reads 6.2~GB, the weights plus one KV pass.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_batched.png}
+\caption{Batched decode on the CPU. Left: DRAM reads per sequence fall 14\x{} at batch 16 for dense 7B but only 3.2\x{} for the MoE. Right: the experts touched per layer grow from 8 to 23 to 57 as sequences choose different experts.}
+\label{fig:batched}
+\end{figure}
+
+Batching shares weight reads across sequences (Fig.~\ref{fig:batched}): per-sequence traffic of dense 7B falls 14\x{} at batch 16, but that of the MoE only 3.2\x, because sequences route to different experts and the experts touched per layer grow from 8 to 23 to 57. Each sequence still reads its own KV cache, so batched long-context decode is the most KV-heavy case: on the GPU the KV cache is 54\% of a 7B 32k window and 99.7\% of a 7B 4\x32k window, and KV and weights never share a 2~MiB page.
+
+\subsection{Row-buffer behaviour on CPU DDR}
+\begin{table}[t]
+\caption{CPU row-hit rate, default mapping, open page}
+\label{tab:cpuhit}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\fit{\begin{tabular}{@{}lc@{}}
+\toprule
+Stream & Row hit \\
+\midrule
+Weights, any context & 0.96--0.98 \\
+7B 32k, 2~MiB pages & 0.85 (DDR5), 0.86 (DDR4 1 ch) \\
+30B 32k, 2~MiB pages & 0.80 \\
+7B 4\x32k, 2~MiB pages & 0.71 (DDR4 1 ch) \\
+Scattered 4~KiB pages & 0.53--0.75 \\
+Close page instead of open & 0.15--0.25 lower \\
+\midrule
+Per class (2~MiB): weights / KV / activations & 0.98 / 0.72--0.81 / 0.74 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:cpuhit} summarises the CPU row-hit rates. Weight streams hit the open row 96--98\% of the time; the losses come from the KV cache. The cause is a layout property. Inside a 2~MiB page the physical offset equals the virtual offset, and llama.cpp stores the K and V of each layer and head at power-of-two strides (for 7B at 32k, each K or V tensor of a layer is exactly 32~MiB, Fig.~\ref{fig:mapping}). Addresses of different heads and layers therefore share the bank bits and differ only in row bits: they are mapped to the same banks and evict each other's rows. Random or contiguous placement of the 2~MiB pages gives the same conflicts, so this is not fragmentation. With 4~KiB pages the layout is scattered and no bank hash can recover locality.
+
+\subsection{Row-buffer behaviour on GPU HBM2}
+\begin{table}[t]
+\caption{GPU characterisation per workload class (default configuration, packed). Ratios: geometric means of DRAM cycles relative to the default.}
+\label{tab:gpuchar}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\fit{\begin{tabular}{@{}lccccc@{}}
+\toprule
+Class & Windows & Row hit & 2~KiB alone & Close page & Best in-sample \\
+\midrule
+Dense short & 3 & 0.855 & 1.113 & 1.197 & 0.934 \\
+Dense 32k & 3 & 0.884 & 0.857 & 1.259 & 0.715 \\
+Dense batched & 3 & 0.838 & 0.689 & 1.235 & 0.664 \\
+Dense prefill & 2 & 0.718 & 1.009 & 1.063 & 0.928 \\
+MoE decode & 8 & 0.889 & 1.100 & 1.255 & 0.968 \\
+MoE batched & 8 & 0.841 & 1.073 & 1.215 & 0.939 \\
+MoE prefill & 2 & 0.816 & 1.131 & 1.201 & 0.906 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+On the V100 the picture is different (Table~\ref{tab:gpuchar}). The row-hit rate is already 0.72--0.91 and is not the bottleneck: about 70 SMs read different rows at once, and a static bank hash barely matters (the XOR bank hash with open page is within 5\% of the default on every window and 1.4\% better on average). The lever on HBM2 is channel parallelism. With a 256~B interleave the KV stream of a head concentrates on a few channels while the rest idle; spreading it, with a coarser 2~KiB interleave or a channel hash, cuts cycles by up to half on KV-heavy windows while \emph{lowering} the row-hit rate (7B 32k: 0.883 to 0.835). The gain concentrates where KV streaming dominates (dense 32k and batched), while a 2~KiB interleave is neutral to 40\% worse on the other classes. Single-window results also depend on where the window sits in the step, because the traffic mix changes along it; Section~\ref{sec:eval} therefore tests other positions.
+
+% =====================================================================
+\section{Design of the Proposals}
+\label{sec:design}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_mapping.pdf}
+\caption{Physical-address layouts (most significant bit left; numbers are bit positions) and where each proposal acts. ``b'', ``c'' and ``ch'' abbreviate bank, column and channel fields.}
+\label{fig:mapping}
+\end{figure}
+
+\subsection{CPU: one global XOR bank hash}
+The CPU proposal replaces each of the five bank-field bits $b_k$ (rank, bank group and bank on DDR4; bank group and bank on DDR5) by
+\begin{equation}
+b'_k = b_k \oplus \bigoplus_{i \in S_k} r_i, \qquad |S_k| \le 3,
+\end{equation}
+where $r_i$ are row-field bits. Because only bank bits change and they are XORed with bits that are not changed, the transform is a bijection and preserves row and column. The sets $S_k$ are found by a greedy search: for each bank bit, row bits are added one at a time while they reduce the number of row conflicts in an offline in-order open-page model of a trace window. For 7B at 32k on DDR4 the search returns $b'_0 = b_0 \oplus r_7$, $b'_1 = b_1 \oplus r_6 \oplus r_{11}$, $b'_2 = b_2$, $b'_3 = b_3 \oplus r_9$ and $b'_4 = b_4 \oplus r_3 \oplus r_7 \oplus r_{10}$. The proposal is \emph{one} such matrix fixed at design time (or loaded into a register at boot), not a per-workload search; Section~\ref{sec:eval} shows that a matrix searched on one workload transfers to others.
+
+\textbf{Hardware cost.} A bank bit with $m$ row terms needs $m$ two-input XOR gates in $\lceil \log_2(m+1) \rceil$ levels. Over the 335 bank matrices we searched, a full hash takes a median of 5--6 XOR2 gates and at most 13, in at most two gate levels. A programmable version needs about 144 register bits and 800 gate equivalents. The hash sits in the address-decode stage of the controller, off the DRAM timing critical path; even an extra pipeline cycle would add under 1\% to read latency.
+
+\subsection{GPU: class-aware hybrid channel interleave}
+Neither a single interleave nor a single hash works across GPU windows: 2~KiB interleave is the big win for KV streams but slows weight streaming, and a channel hash helps a little everywhere. The proposal gives each class of data the interleave that suits it:
+\begin{itemize}
+\item \textbf{KV-cache pages} use a 2~KiB channel interleave;
+\item \textbf{all other pages} keep the 256~B interleave and apply one fixed channel XOR hash (row bits into the five channel bits);
+\item the page policy is open page with a 256-cycle row timeout.
+\end{itemize}
+The KV-cache allocator, which knows its own buffers, marks its 2~MiB pages with one page-attribute bit, and the controller selects the channel-select bits with a multiplexer on that bit. We implement the hybrid as a page-preserving permutation of address bits 8--15 on KV pages. Its cost is one attribute bit per page, the multiplexer and a few XOR gates. The channel hash is fitted once on pooled windows (7B 32k, 30B 32k and 0.5B 32k) and applied unchanged to every window. Nothing in the proposal is fitted on the window it is scored on.
+
+\subsection{Page policy}
+Neither platform needs a new page policy. Section~\ref{sec:eval} shows that no evaluated policy beats open page on the CPU and that close page loses on every GPU window, so both proposals keep open page, with a 256-cycle timeout on the GPU.
+
+% =====================================================================
+\section{Implementation}
+The CPU pipeline consists of a preload library for step timestamps, a llama.cpp patch that dumps tensor address ranges, wrappers around DynamoRIO's tools, and Python generators that apply placement and mapping to the miss stream and drive Ramulator. The GPU pipeline adds a batched llama.cpp driver with profiler-window control, a multi-GPU patch to the NVBit tracer, a patch to Accel-Sim that exports every L2-to-DRAM request, a C++ sector exporter, and replay drivers for Ramulator and DRAMsim3. The non-default page policies (timeout, region, HAPPY-style and adaptive) are Ramulator~2.1 plugins we wrote. Each pipeline stage enforces a gate (output identity, counter equality, bijective remapping); two independent scripts that share configurations reproduce each other's cycle counts exactly.
+
+All computation ran on a Slurm cluster. Accel-Sim is the bottleneck: one decode step of 7B at 32k takes 34~h to simulate, and the 19 simulation jobs took 539~h. A GPU window's grid of 480 replays takes 2.9--4.3~h (117~h in all) and the CPU grid 9.5~h. The 7B 32k decode step produces a 16~GB NVBit trace, a 2.0~GB DRAM request export and a 1.6~GB sector stream on the GPU, and a 619~MB LLC-miss stream on the CPU.
+
+% =====================================================================
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{CPU: XOR bank hash}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_cpu_xor.pdf}
+\caption{CPU: change in DRAM cycles with the XOR bank hash relative to the default mapping, saturated replay, 2~MiB pages, open page, one decode step (12M-read window).}
+\label{fig:cpuxor}
+\end{figure}
+
+Figure~\ref{fig:cpuxor} shows the hash on every CPU workload with 2~MiB pages and open page. The gain follows the KV share: $-16.7\%$ DRAM cycles for 7B at 32k on DDR5 (row hit 0.847 to 0.951, mean read latency 249 to 199 cycles), $-22.4\%$ for 30B at 32k (row hit 0.801 to 0.953) and $-11.7\%$ for 0.5B at 32k, while short-context decode and prefill change by less than 2\%. In these replays the hash never costs more than 0.4\% (7B prefill with a 512-token prompt). Table~\ref{tab:cpurobust} tests whether the gain survives conditions the in-sample grid does not cover.
+
+\begin{table}[t]
+\caption{CPU proposal under further tests (7B at 32k unless noted; DRAM cycles relative to the default mapping, open page)}
+\label{tab:cpurobust}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\fit{\begin{tabular}{@{}p{0.52\columnwidth}p{0.42\columnwidth}@{}}
+\toprule
+Test & Result \\
+\midrule
+Whole token (179M reads), DDR5-4800 8 ch & $-14.7\%$ \\
+30B at 32k, DDR5 & $-22.4\%$ \\
+Held-out token (mask from token 1, scored on token 2) & 0.844 vs 0.840 refitted \\
+One fixed matrix across models and contexts & within 1.1 points of a self-searched matrix \\
+Placement sweep (random to contiguous 2~MiB) & never worse (all ratios $\le$ 0.874) \\
+Closed loop, $\sim$19~GB/s demand (memory-bound) & $-16.4\%$ cycles, $-21\%$ latency \\
+Real node, DDR4-2933 6 ch, saturated & $-9.9\%$ \\
+DRAMsim3, same DDR4 streams, saturated & $-2.7\%$ (6 ch), $-6.6\%$ (12 ch) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Robustness.} A mask searched on one decode token scores 0.844 of the default on the next token, against 0.840 for a mask refitted there, and one matrix shared by all models and contexts is within 1.1 points of each workload's own search: the fixed hash keeps almost all of the gain. Varying placement from random to fully contiguous 2~MiB pages never makes the hash worse. DRAMsim3 agrees in direction but finds a smaller gain on DDR4.
+
+\textbf{From DRAM cycles to token time.} The closed-loop model shows when the DRAM saving reaches token time. When decode is memory-bound ($\sim$19~GB/s demand) the hash saves 16.4\% of cycles and 21\% of read latency. Native 7B 32k decode with 4 threads runs at about 10~GB/s and is compute-bound there (about 0\% saving); with 16 threads (about 32~GB/s) the saving is about 7\% of token time, and at the 43~GB/s plateau 1--2\%.
+
+\textbf{Other memory technologies.} Table~\ref{tab:dramtech} replays the same streams on other DRAM systems. The gain grows with smaller rows and more, narrower channels, reaching $-24\%$ to $-55\%$ at 32k context.
+
+\begin{table}[t]
+\caption{XOR bank hash on other DRAM technologies (2~MiB pages, saturated, open page; DRAM cycles relative to the default)}
+\label{tab:dramtech}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\fit{\begin{tabular}{@{}lcc@{}}
+\toprule
+DRAM system & 7B, 32k & 30B, 32k \\
+\midrule
+LPDDR5, 8 channels & $-24.3\%$ & $-26.4\%$ \\
+LPDDR5, 32 channels & $-35.6\%$ & $-37.9\%$ \\
+LPDDR6, 8 channels & $-25.5\%$ & $-27.9\%$ \\
+LPDDR6, 32 channels & $-42.4\%$ & $-45.5\%$ \\
+HBM3, 16 channels & $-26.0\%$ & $-28.8\%$ \\
+HBM4, 32 channels & $-31.0\%$ & $-36.9\%$ \\
+GDDR6, 16 channels & $-54.6\%$ & $-56.1\%$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_heat_cpu_ddr5.png}
+\caption{CPU grid on DDR5-4800 with 16 sub-channels and 2~MiB pages: each row changes one setting (top, mappings with open page; middle, page policies with the default mapping; bottom, packed placement), each column is a workload; cells are DRAM cycles relative to the default mapping with open page on the same workload. Masks are fitted in-sample. Teal is faster, rust slower; the last column is the geometric mean.}
+\label{fig:heatcpu}
+\end{figure*}
+
+\textbf{Alternatives.} The full grid (Fig.~\ref{fig:heatcpu}) puts the hash in context. Mappings that take the channel bits from high address bits (ChRaBaRoCo) or reverse the address bits are slower on most workloads (geometric means 1.29 and 1.08), and the expert-aware maps change nothing. The channel hash and MOP4CLXOR look better than the bank hash in this saturated replay, but in the closed-loop model the channel hash adds only 1--2 points and MOP4CLXOR loses by 4--38\%, which is why the bank hash is the proposal. A per-region hash equals the global one within 0.5--2\%, so a region table is not worth its cost.
+
+\subsection{Page policy}
+On the CPU, the best of 150 non-open policy cells reaches 0.968 of open page (a HAPPY variant in one closed-loop cell) and nothing else beats 0.976; close page costs 12--38\% saturated, and timeouts are worst in the closed loop. On the GPU, close page loses on every one of the 29 windows (1.06--1.34; geometric mean 1.22), the HAPPY-style and adaptive policies never beat it (geometric means 1.005--1.375, the counting HAPPY variant being the worst), and a 256-cycle timeout alone gains 1.2\% (0.988). For LLM inference traffic the mapping, not the page policy, is the lever.
+
+\subsection{GPU: class-aware hybrid interleave}
+\begin{table*}[t]
+\caption{GPU: one fixed configuration applied unchanged to all 29 windows (packed). Geometric means of DRAM cycles relative to the default (RoBaRaCoCh, 256~B interleave, open page); T256 is the 256-cycle row timeout.}
+\label{tab:gpufixed}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\fit{\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Configuration & Dense short & Dense 32k & Dense batched & Dense prefill & MoE decode & MoE batched & MoE prefill & All 29 & Worst window & Windows worse \\
+\midrule
+T256 only & 0.990 & 0.996 & 0.988 & 0.973 & 0.993 & 0.985 & 0.973 & 0.988 & 1.003 & 0 \\
+Channel hash + T256 & 0.985 & 0.820 & 0.839 & 0.948 & 0.991 & 0.981 & 0.926 & 0.945 & 1.053 & 6 \\
+2~KiB everywhere + T256 & 1.090 & 0.833 & 0.672 & 0.979 & 1.084 & 1.045 & 1.083 & 0.987 & 1.488 & 17 \\
+\textbf{Hybrid (proposal)} & \textbf{0.981} & \textbf{0.802} & \textbf{0.654} & \textbf{0.948} & \textbf{0.967} & \textbf{0.943} & \textbf{0.928} & \textbf{0.902} & 1.375 & 2 \\
+Size-gated hybrid & 0.977 & 0.723 & 0.654 & 0.948 & 0.967 & 0.943 & 0.928 & 0.892 & 1.025 & 2 \\
+\midrule
+In-sample ceiling (per-window refit) & 0.956 & 0.722 & 0.668 & 0.940 & 0.971 & 0.941 & 0.909 & 0.891 & 1.000 & 0 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_gpu_windows.pdf}
+\caption{GPU: the three fixed configurations of Table~\ref{tab:gpufixed} on every one of the 29 windows (log scale; below 1.0 is fewer DRAM cycles than the default). ``a'' and ``b'' are the two GPUs of a 30B run.}
+\label{fig:gpuwin}
+\end{figure*}
+
+Table~\ref{tab:gpufixed} and Fig.~\ref{fig:gpuwin} compare fixed configurations, each applied unchanged to all 29 windows. A timeout alone gains 1.2\%. The channel hash gains 5.5\%, mostly on dense long-context windows. A 2~KiB interleave everywhere gains on KV-heavy windows but is worse than the default on 17 of 29. The hybrid takes the 2~KiB gain where it exists and avoids its losses elsewhere: 9.8\% fewer cycles overall (0.902), within 1.1 points of the in-sample ceiling (0.891) that refits masks on every window. On the KV-heavy 7B workloads it saves 47\% (4\x32k), 40\% (4\x8k; better than the in-sample ceiling of 0.662, because the ceiling's grid has no per-page interleave) and 39\% (32k), with the row-hit rate \emph{falling} (7B 32k: 0.883 to 0.835): the gain is channel parallelism, not locality. On the 30B MoE it saves 3--11\% per GPU, as its traffic is mostly expert weights.
+
+\textbf{Held-out positions.} Applied to 44 further windows at 10\% and 70\% of the stream of 22 contexts, the hybrid averages 0.887, the same as on the 30\% windows of those contexts; a 2~KiB interleave everywhere averages 0.971 there with a worst window of 1.260. XOR masks fitted at 30\% are at most 0.035 worse than masks refitted at 10\% or 70\% (mean 0.005 over 36 windows).
+
+\textbf{The failure case and the size gate.} On Qwen~0.5B at 32k the hybrid is 37\% slower. That model's K row is 256~B per token per layer (1~KiB for 7B and 30B), so a 2~KiB channel unit holds 8 consecutive tokens instead of 2 and the spreading backfires. Applying 2~KiB only when the K row is at least 1~KiB removes the loss (0.892 overall, worst window 1.025). The gate was chosen after seeing this case, so it is a hypothesis supported by one counterexample rather than a validated rule.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.43\textwidth]{fig_heat_gpu_dense.png}\hfill
+\includegraphics[width=0.55\textwidth]{fig_heat_gpu_moe.png}
+\caption{GPU grid, packed placement: dense-model windows (left) and MoE windows (right). Rows change one setting (mappings with 256~B interleave and open page, masks fitted in-sample; channel interleave; page policies; fixed configurations; THP placement); cells are DRAM cycles relative to the default on the same window. The geometric-mean column covers the windows in each panel.}
+\label{fig:heatgpu}
+\end{figure*}
+
+\textbf{The full grid and simulator agreement.} Figure~\ref{fig:heatgpu} shows the GPU grid. ChRaBaRoCo and bit reversal, which take the channel bits from high address bits, are 5--10\x{} slower on HBM2; MOP4CLXOR is 17\% slower on average and up to 46\% on one window; THP and packed placement give the same cycles. DRAMsim3 agrees with Ramulator in direction for every mapping except the MOP4CLXOR family, a difference we traced to how the two simulators model HBM2 pseudo-channels (DRAMsim3 gives each pseudo-channel its own command bus). DRAMsim3's measured per-request latency \emph{rises} where cycles fall (7B 32k with 2~KiB: 74.5 to 93.2 cycles) because in saturated replay latency mostly reflects queue depth; the improvement we claim is DRAM service time per request, not per-access latency.
+
+\subsection{Summary}
+\begin{table}[t]
+\caption{Summary of the proposals}
+\label{tab:summary}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\fit{\begin{tabular}{@{}p{0.2\columnwidth}p{0.36\columnwidth}p{0.36\columnwidth}@{}}
+\toprule
+ & CPU (DDR4/DDR5) & GPU (HBM2) \\
+\midrule
+Proposal & one global XOR bank hash; open page & KV pages 2~KiB interleave, others 256~B + channel hash; open page + 256-cycle timeout \\
+Main gain & 7B 32k $-16.7\%$, 30B 32k $-22.4\%$; row hit 0.85 $\rightarrow$ 0.95 & 7B long context and batched $-39\%$ to $-47\%$; all 29 windows $-9.8\%$ \\
+Cost & 5--6 XOR2 gates (median) & 1 page bit, a mux, a few XOR gates \\
+Never worse? & across placements, models, contexts & 2 of 29 windows worse; size gate fixes it (post hoc) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:summary} summarises the two proposals. They share one root cause: the KV cache's power-of-two layout meets a mapping designed for sequential streams. On DDR the collision is in banks and the fix is a bank hash, so row hits rise; on HBM2 it is in channels and the fix is a coarser interleave for KV pages, so row hits fall while bank and channel parallelism rise.
+
+% =====================================================================
+\section{Limitations}
+\textbf{DRAM-side metric.} Saturated replay measures how fast DRAM serves a fixed request stream. On the GPU, stalls do not feed back into request timing, so ``$-39\%$ cycles'' is DRAM service time for the window, not token latency; an end-to-end number needs the mapping inside Accel-Sim's own DRAM model. The CPU closed-loop model covers this for the CPU proposal.
+
+\textbf{Windows.} Each GPU replay covers one 128~MB window per context (0.7--13\% of a decode step). Held-out windows at two other positions and one whole-token CPU replay agree with the window results, but they do not cover every workload.
+
+\textbf{Modelled pieces.} Physical placement is modelled because reading physical addresses requires root, and the real Intel and NVIDIA address hashes are undocumented; our ``default'' is the simulators' RoBaRaCoCh, not the vendor mapping. The GPU simulation under-counts KV re-reads by 9--30\% and writes in prefill.
+
+\textbf{Scope.} llama.cpp stores the KV cache contiguously per sequence; paged KV caches~\cite{kwon2023vllm} gather fixed-size blocks and may behave differently. One 30B workload ran with five of its 49 layers on the CPU. The size gate of the hybrid is post hoc.
+
+% =====================================================================
+\section{Future Work}
+The main limitation, modelled mapping and placement, can be removed by capturing instead of modelling. A DIMM interposer with a protocol analyzer between a DDR4 or DDR5 module and its slot records the commands the controller actually issues, with bank and row, so row-buffer behaviour is measured and the vendor's address hash becomes observable. Hardware abstraction layer or kernel drivers can log physical page placement and read per-channel and per-bank controller counters. Together they would let the study replay real memory requests on both the real and the proposed mapping. Implementing the hybrid interleave inside Accel-Sim's DRAM model would give end-to-end GPU token latency.
+
+% =====================================================================
+\section{Conclusion}
+LLM decode traffic at the DRAM controller is a near-sequential sweep over the weights plus, at long context, a KV-cache stream whose power-of-two layout collides in banks on DDR and in channels on HBM2. Weights and MoE expert streams are already served well by the default mapping, and no page policy beats open page. A fixed XOR bank hash of a few gates removes the DDR collisions ($-16.7\%$ to $-22.4\%$ DRAM cycles at 32k context), and a class-aware interleave that gives only KV-cache pages a 2~KiB channel unit removes the HBM2 ones ($-39\%$ to $-47\%$ on KV-heavy decode, $-9.8\%$ over all windows). Both proposals are cheap enough for a memory controller and were validated on streams whose fidelity was checked against the real hardware.
+
+% =====================================================================
+\begin{thebibliography}{99}
+
+\bibitem{shao2005bit}
+J. Shao and B. T. Davis, ``The bit-reversal SDRAM address mapping,'' in \emph{Proc. Workshop on Software and Compilers for Embedded Systems (SCOPES)}, 2005, pp. 62--71, doi: 10.1145/1140389.1140396.
+
+\bibitem{zhang2000permutation}
+Z. Zhang, Z. Zhu, and X. Zhang, ``A permutation-based page interleaving scheme to reduce row-buffer conflicts and exploit data locality,'' in \emph{Proc. 33rd IEEE/ACM Int. Symp. Microarchitecture (MICRO)}, 2000, pp. 32--41.
+
+\bibitem{kaseridis2011mop}
+D. Kaseridis, J. Stuecheli, and L. K. John, ``Minimalist open-page: A DRAM page-mode scheduling policy for the many-core era,'' in \emph{Proc. 44th IEEE/ACM Int. Symp. Microarchitecture (MICRO)}, 2011, pp. 24--35.
+
+\bibitem{rotaru2026mathematical}
+A. Rotaru, O. Bachtler, L. Steiner, M. Jung, S. O. Krumke, and N. Wehn, ``A mathematical model for XOR-based application specific DRAM address mapping schemes,'' in \emph{Proc. Int. Symp. Memory Systems (MEMSYS '25)}, 2026, pp. 105--120, doi: 10.1145/3767110.3767117.
+
+\bibitem{yuan2026hsrai}
+X. Yuan, ``HSRAI: Permutation-preserving address interleaving with hierarchical balance metrics,'' arXiv:2608.00016, 2026.
+
+\bibitem{ghasempour2016happy}
+M. Ghasempour, A. Jaleel, J. D. Garside, and M. Luj\'an, ``HAPPY: Hybrid address-based page policy in DRAMs,'' in \emph{Proc. 2nd Int. Symp. Memory Systems (MEMSYS)}, 2016, pp. 311--321, doi: 10.1145/2989081.2989101.
+
+\bibitem{rixner2000scheduling}
+S. Rixner, W. J. Dally, U. J. Kapasi, P. Mattson, and J. D. Owens, ``Memory access scheduling,'' in \emph{Proc. 27th Int. Symp. Computer Architecture (ISCA)}, 2000, pp. 128--138.
+
+\bibitem{banasik2025memory}
+S. Banasik, ``Memory access characterization of large language models in CPU environment and its potential impacts,'' arXiv:2506.01827, 2025.
+
+\bibitem{seo2025facil}
+S. H. Seo \emph{et al.}, ``FACIL: Flexible DRAM address mapping for SoC-PIM cooperative on-device LLM inference,'' in \emph{Proc. IEEE Int. Symp. High-Performance Computer Architecture (HPCA)}, 2025.
+
+\bibitem{kwon2023vllm}
+W. Kwon, Z. Li, S. Zhuang, Y. Sheng, L. Zheng, C. H. Yu, J. E. Gonzalez, H. Zhang, and I. Stoica, ``Efficient memory management for large language model serving with PagedAttention,'' in \emph{Proc. 29th ACM Symp. Operating Systems Principles (SOSP)}, 2023.
+
+\bibitem{ainslie2023gqa}
+J. Ainslie, J. Lee-Thorp, M. de Jong, Y. Zemlyanskiy, F. Lebr\'on, and S. Sanghai, ``GQA: Training generalized multi-query transformer models from multi-head checkpoints,'' in \emph{Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP)}, 2023.
+
+\bibitem{shazeer2017moe}
+N. Shazeer, A. Mirhoseini, K. Maziarz, A. Davis, Q. Le, G. Hinton, and J. Dean, ``Outrageously large neural networks: The sparsely-gated mixture-of-experts layer,'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2017.
+
+\bibitem{qwen25}
+Qwen Team, ``Qwen2.5 technical report,'' arXiv:2412.15115, 2024.
+
+\bibitem{qwen3}
+Qwen Team, ``Qwen3 technical report,'' arXiv:2505.09388, 2025.
+
+\bibitem{llamacpp}
+G. Gerganov \emph{et al.}, ``llama.cpp: LLM inference in C/C++,'' \url{https://github.com/ggml-org/llama.cpp}.
+
+\bibitem{bruening2003dynamorio}
+D. Bruening, T. Garnett, and S. Amarasinghe, ``An infrastructure for adaptive dynamic optimization,'' in \emph{Proc. Int. Symp. Code Generation and Optimization (CGO)}, 2003, pp. 265--275.
+
+\bibitem{villa2019nvbit}
+O. Villa, M. Stephenson, D. Nellans, and S. W. Keckler, ``NVBit: A dynamic binary instrumentation framework for NVIDIA GPUs,'' in \emph{Proc. 52nd IEEE/ACM Int. Symp. Microarchitecture (MICRO)}, 2019, pp. 372--383.
+
+\bibitem{khairy2020accelsim}
+M. Khairy, Z. Shen, T. M. Aamodt, and T. G. Rogers, ``Accel-Sim: An extensible simulation framework for validated GPU modeling,'' in \emph{Proc. 47th Int. Symp. Computer Architecture (ISCA)}, 2020, pp. 473--486.
+
+\bibitem{luo2023ramulator2}
+H. Luo, Y. C. Tu\u{g}rul, F. N. Bostanc\i, A. Olgun, A. G. Ya\u{g}l\i k\c{c}\i, and O. Mutlu, ``Ramulator 2.0: A modern, modular, and extensible DRAM simulator,'' \emph{IEEE Computer Architecture Letters}, vol. 23, no. 1, pp. 112--116, 2024.
+
+\bibitem{li2020dramsim3}
+S. Li, Z. Yang, D. Reddy, A. Srivastava, and B. Jacob, ``DRAMsim3: A cycle-accurate, thermal-capable DRAM simulator,'' \emph{IEEE Computer Architecture Letters}, vol. 19, no. 2, pp. 106--109, 2020.
+
+\end{thebibliography}
+
+\end{document}
