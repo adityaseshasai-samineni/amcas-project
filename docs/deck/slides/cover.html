@@ -9,5 +9,6 @@
 <div class="stat rise" style="--i:3"><p class="statnum">−39 to −47%</p><p class="statlab">DRAM cycles, GPU hybrid interleave on KV-heavy decode (HBM2)</p></div>
 </div>
 <p class="byline">Aditya Samineni (2026701023) · Prasanna N R (2024102056)</p>
+<p class="byline" style="margin-top:10px"><a href="https://github.com/adityaseshasai-samineni/amcas-project" style="color:#E8F1EE;text-decoration:underline;text-underline-offset:4px">github.com/adityaseshasai-samineni/amcas-project</a></p>
 <aside>AMCAS studies how LLM inference traffic behaves at the DRAM controller and which address mapping and row-buffer policy suit it. We captured real llama.cpp inference on a Xeon CPU and a V100 GPU, replayed the DRAM request streams through Ramulator 2.1 and DRAMsim3 under many mappings and page policies, and ended with one proposal per platform. The three numbers: every GPU workload passed validation against the real hardware; the CPU proposal cuts DRAM cycles by 16.7% on 7B at 32k context; the GPU proposal cuts them by 39–47% where the KV cache dominates.</aside>
 </section>
